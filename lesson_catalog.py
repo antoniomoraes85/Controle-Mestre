@@ -8,7 +8,7 @@ from __future__ import annotations
 import csv
 from collections import Counter, defaultdict
 from pathlib import Path
-from core import ROOT, DB_PATH, all_rows, norm
+from core import ROOT, DB_PATH, DEFAULT_SUBJECTS, all_rows, norm
 
 # O banco e o catálogo pertencem ao mesmo diretório persistente; updates do
 # código em AppData/ControleMestre/app não devem esconder listas pessoais.
@@ -25,21 +25,40 @@ EXPECTED_SUBJECTS = (
 )
 
 
-def lessons():
-    path=catalog_path()
-    if not path.is_file():
-        return []  # instalação GitHub sem dados privados; nenhuma aula fictícia
+def read_catalog(path):
+    """Valida metadados privados; títulos e códigos são fornecidos pelo aluno."""
+    allowed={name for name,_,_ in DEFAULT_SUBJECTS} | set(EXPECTED_SUBJECTS)
     with path.open(encoding='utf-8-sig', newline='') as f:
-        data = list(csv.DictReader(f, delimiter=';'))
-    seen=set()
-    for row in data:
-        if not (row['disciplina'] in EXPECTED_SUBJECTS and row['aula'] and row['assunto']):
-            raise ValueError('Catálogo contém aula inválida.')
-        key=(row['disciplina'],norm(row['aula']))
-        if key in seen:
-            raise ValueError('Aulas duplicadas no catálogo: '+str(key))
-        seen.add(key)
-    return data
+        reader=csv.DictReader(f, delimiter=';')
+        if not {'disciplina','aula','assunto'}.issubset(reader.fieldnames or []):
+            raise ValueError('CSV requer disciplina;aula;assunto.')
+        rows=[]; seen=set()
+        for raw in reader:
+            row={k:(raw.get(k) or '').strip() for k in ('disciplina','aula','assunto')}
+            if not any(row.values()):continue
+            if row['disciplina'] not in allowed or not norm(row['aula']) or not norm(row['assunto']):
+                raise ValueError('Catálogo contém aula inválida na linha '+str(reader.line_num))
+            key=(row['disciplina'],norm(row['aula']))
+            if key in seen:
+                raise ValueError('Aulas duplicadas no catálogo: '+str(key))
+            seen.add(key); rows.append(row)
+    return rows
+
+
+def lessons():
+    """A lista anterior prevalece; a extensão não substitui códigos existentes."""
+    primary=catalog_path()
+    extra=CATALOG_FILE.parent / 'aulas_sefaz_rs.csv'
+    if not extra.is_file():
+        extra=primary.parent / 'aulas_sefaz_rs.csv'
+    result=[]; seen=set()
+    for path in dict.fromkeys((primary,extra)):
+        if not path.is_file():continue
+        for row in read_catalog(path):
+            key=(row['disciplina'],norm(row['aula']))
+            if key in seen:continue
+            seen.add(key); result.append(row)
+    return result
 
 
 def status(c):
