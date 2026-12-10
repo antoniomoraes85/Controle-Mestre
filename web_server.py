@@ -22,6 +22,7 @@ from assessment_insights import report as assess_insights_report, record as port
 from question_bank import report as question_bank_report
 from lesson_question_links import save as lesson_link_save
 from curriculum_insights import report as curriculum_report
+from lesson_daily import report as lesson_daily_report, mark_seen as lesson_mark_seen
 from material_autolink import infer as auto_link_materials
 from topic_importance import save as topic_importance_save
 from cycle_planner import (
@@ -144,6 +145,10 @@ class AppHandler(BaseHTTPRequestHandler):
         if route=='/api/study-cycles':
             c=connect()
             try:return self._json(200,cycle_read(c))
+            finally:c.close()
+        if route=='/api/lesson-daily':
+            c=connect()
+            try:return self._json(200,lesson_daily_report(c))
             finally:c.close()
         if route=='/api/curriculum':
             c=connect()
@@ -300,6 +305,9 @@ class AppHandler(BaseHTTPRequestHandler):
         route=urlsplit(self.path).path
         c=connect()
         try:
+            if route=='/api/lesson-daily/seen':
+                if args.get('confirm') is not True:raise ValueError('Confirme que a teoria foi estudada.')
+                return self._json(200,lesson_mark_seen(c,str(args['lesson_id']),args.get('seen_on')))
             if route=='/api/study-time/save':
                 return self._json(200,study_time_save(c,args))
             if route=='/api/study-guide/create':

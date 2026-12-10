@@ -15,6 +15,7 @@ import {renderAnkiAnalytics} from './modules/anki_analytics.js';
 import {renderAssessmentInsights, portugueseForm} from './modules/assessment_insights.js';
 import {renderQuestionBankPerformance} from './modules/question_bank.js';
 import {renderCurriculum} from './modules/curriculum.js';
+import {renderLessonDaily} from './modules/lesson_daily.js';
 import {renderCyclePlanner} from './modules/cycle_planner.js';
 const $=(s,root=document)=>root.querySelector(s);
 const $$=(s,root=document)=>Array.from(root.querySelectorAll(s));
@@ -208,6 +209,11 @@ function render(){const d=state.data;if(!d)return;setupBrandLogo();$('#side-nav'
 if(state.page==='guide')renderStudyGuide($('#study-guide-panel')).catch(e=>toast(e.message,true));
 if(state.page==='guide')renderCurriculum($('#curriculum-report')).catch(e=>toast(e.message,true));
 if(state.page==='subjects')renderCurriculum($('#cm-subject-curriculum'),{includeEmpty:true}).catch(e=>toast(e.message,true));
+if(state.page==='today'||state.page==='subjects'){
+ const section=document.createElement('div');section.id='cm-lesson-daily';
+ $('#content').insertBefore(section,$('#content').children[1]||null);
+ renderLessonDaily(section,state.page==='today'?'today':'subjects',load);
+}
 if(state.page==='cycle')renderCyclePlanner($('#cm-cycle-planner')).catch(e=>toast(e.message,true));
 if(state.page==='home')setupHeroParallax();
 if(state.page==='chart')renderStudyTime($('#study-time-report')).catch(e=>toast(e.message,true));

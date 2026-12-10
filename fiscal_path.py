@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from collections import defaultdict
 
-from core import all_rows, connect, get_days, norm, parse_day
+from core import DEFAULT_SUBJECTS, all_rows, connect, get_days, norm, parse_day
 from sources import prepare as sources_prepare
 from lesson_catalog import lessons as listed_lessons
 
@@ -81,6 +81,8 @@ def _ensure_topics(c):
     # nas próximas prévias; tópicos antigos continuam para preservar histórico.
     lessons=listed_lessons()
     by_subject={name:order for name,order,_ in SEED}
+    for name,_,_ in DEFAULT_SUBJECTS:
+        if name not in by_subject:by_subject[name]=len(by_subject)+1
     for idx,row in enumerate(lessons,1):
         title=row['aula']+' — '+row['assunto']
         if c.execute('SELECT 1 FROM fiscal_topics WHERE track_id=? AND subject=? AND title=?',
@@ -206,7 +208,7 @@ def preview_week(c,week_start=None,today=None):
          FROM fiscal_topics WHERE track_id=? AND origin='Catálogo de aulas informado pelo titular'
          ORDER BY subject_order,topic_order''',(TRACK_ID,))
     by_subject=defaultdict(list)
-    enabled={row[0] for row in SEED}
+    enabled={row['disciplina'] for row in listed_lessons()}
     for x in topics:
         if x['subject'] not in enabled:continue
         existing=c.execute('''SELECT step,status FROM fiscal_tasks WHERE topic_id=?
@@ -219,7 +221,7 @@ def preview_week(c,week_start=None,today=None):
                                   (x['subject'],x['title'])).fetchone()[0]
             if open_errors:next_step=4
         if next_step is not None:by_subject[x['subject']].append((x,next_step))
-    for subject,_,__ in SEED:
+    for subject in dict.fromkeys([r[0] for r in SEED]+[r['disciplina'] for r in listed_lessons()]):
         # Prioriza o tópico iniciado e depois até dois tópicos por disciplina.
         ts=sorted(by_subject[subject],key=lambda t:(t[1]==0,t[0]['topic_order']))[:2]
         for topic,step in ts:

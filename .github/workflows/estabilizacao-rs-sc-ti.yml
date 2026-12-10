@@ -4,9 +4,11 @@ on:
   push:
     branches:
       - fix/estabilizacao-rs-sc-ti-uso-diario
+      - feat/metas-diarias-por-aula
   pull_request:
     branches:
       - feat/prioridade-inteligente-catalogo-v088
+      - fix/estabilizacao-rs-sc-ti-uso-diario
 
 permissions:
   contents: read
