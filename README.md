@@ -20,7 +20,7 @@ Consulte [Implantação online privada](docs/IMPLANTACAO_ONLINE_RENDER.md) antes
 
 O projeto retoma a plataforma anterior apresentada pelo canal **Atrator Concursos** em 18/09/2023: [PLATAFORMA CONTROLE MESTRE](https://youtu.be/NAwtZ3KIxao). A descrição pública apresenta planejamento semanal, adaptação à rotina, metas diárias, estudos guiados, revisões, simulados, redações, desempenho por tópico e apostilas de apoio. O vídeo foi identificado por seus metadados; não houve auditoria visual de todas as telas.
 
-## Versão local atual: v0.8.8 (painel web e importador Excel; homologação Windows pendente)
+## Versão local atual: v0.8.9 (painel web e importador Excel; homologação Windows pendente)
 
 - **Painel web local + Python + SQLite**: execução local e monousuário; Streamlit permanece como interface legada.
 - Metas semanais, cronômetro, ciclos de 1 a 10, questões, erros e revisões.
