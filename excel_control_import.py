@@ -442,13 +442,22 @@ def inspect_workbook(blob_b64, filename="workbook"):
 def _prepare_import_tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS excel_control_imports(
       id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, imported_at TEXT NOT NULL,
-      lesson_rows INTEGER NOT NULL, cycle_rows INTEGER NOT NULL, filename TEXT NOT NULL)""")
+      lesson_rows INTEGER NOT NULL, cycle_rows INTEGER NOT NULL, filename TEXT NOT NULL,
+      question_rows INTEGER NOT NULL DEFAULT 0)""")
+    columns = {row[1] for row in c.execute("PRAGMA table_info(excel_control_imports)")}
+    if "question_rows" not in columns:
+        c.execute("ALTER TABLE excel_control_imports ADD COLUMN question_rows INTEGER NOT NULL DEFAULT 0")
     c.execute("""CREATE TABLE IF NOT EXISTS excel_control_priorities(
       id INTEGER PRIMARY KEY, digest TEXT NOT NULL, subject TEXT NOT NULL,
       subject_rank INTEGER NOT NULL, section_title TEXT NOT NULL,
       item_rank INTEGER NOT NULL, item TEXT NOT NULL, priority_label TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL,
       UNIQUE(digest, subject, item_rank, item))""")
+    c.execute("""CREATE TABLE IF NOT EXISTS excel_control_question_history(
+      id INTEGER PRIMARY KEY, digest TEXT NOT NULL, subject TEXT NOT NULL,
+      lesson TEXT NOT NULL, topic TEXT NOT NULL, cycle_number INTEGER NOT NULL,
+      total INTEGER NOT NULL, correct INTEGER NOT NULL, created_at TEXT NOT NULL,
+      UNIQUE(digest, subject, lesson, topic, cycle_number))""")
 
 
 def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
