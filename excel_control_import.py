@@ -5,7 +5,7 @@ não importa fórmulas como resultados e não substitui registros históricos.
 """
 from __future__ import annotations
 import base64, hashlib, io, re
-from datetime import datetime
+from datetime import datetime, timedelta, time
 from openpyxl import load_workbook
 from core import norm
 
@@ -21,6 +21,13 @@ SUBJECT_ALIASES = {
     'Dir. Empr':'Direito Empresarial', 'Port':'Português',
     'Tec Info':'Tecnologia da Informação', 'RLM':'RLM', 'Penal':'Direito Penal',
 }
+def _has_marker(value):
+    if value is None or value=='':return False
+    if isinstance(value,timedelta):return value.total_seconds()>0
+    if isinstance(value,time):return bool(value.hour or value.minute or value.second)
+    if isinstance(value,(int,float)):return value>0
+    return bool(str(value).strip())
+
 def _b64(value):
     if not isinstance(value,str) or not value: raise ValueError('Arquivo Excel ausente.')
     try: raw=base64.b64decode(value,validate=True)
@@ -84,7 +91,7 @@ def inspect_workbook(blob_b64):
                 for idx in range(10):
                     col=5+idx
                     value=row[col] if col<len(row) else None
-                    if value is None or value=='' or value==0:continue
+                    if not _has_marker(value):continue
                     cycles.append({'round':idx+1,'subject':subject,'hours':hours})
             # Planilhas antigas registravam a sequência no próprio eixo vertical
             # e deixavam F:O vazias. Nesse caso, importar a sequência como ciclo 1.
