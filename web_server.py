@@ -7,11 +7,13 @@ import os
 import re
 import threading
 import sqlite3
+import tempfile
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import web_auth
+from database_transfer import inspect_database as inspect_db_backup, restore_database as restore_db_backup
 
 from anki_bridge import local_status as anki_status, detect as anki_detect, collect_snapshot as anki_collect, save_snapshot as anki_save
 from study_guide import read as study_read, create as study_create, import_rows as study_import, save_entry as study_save_entry, progress as study_progress
@@ -172,6 +174,22 @@ class AppHandler(BaseHTTPRequestHandler):
             login_js=WEB/'login.js'
             if not login_js.is_file():return self._json(404,{'error':'Arquivo não encontrado'})
             return self._reply(200,login_js.read_bytes(),'text/javascript; charset=utf-8')
+        if route=='/migration':
+            migration_file=WEB/'migration.html'
+            if not migration_file.is_file():return self._json(503,{'error':'Página de migração ausente'})
+            return self._reply(200,migration_file.read_bytes(),'text/html; charset=utf-8')
+        if route=='/migration.js':
+            migration_js=WEB/'migration.js'
+            if not migration_js.is_file():return self._json(404,{'error':'Arquivo não encontrado'})
+            return self._reply(200,migration_js.read_bytes(),'text/javascript; charset=utf-8')
+        if route=='/api/admin/database/export':
+            with tempfile.TemporaryDirectory(prefix='cm-export-') as temp_dir:
+                from backup_manager import make_backup
+                backup=make_backup(DB_PATH,Path(temp_dir),force=True)
+                if not backup:return self._json(404,{'error':'Banco local ainda não existe.'})
+                payload=backup.read_bytes()
+            headers=[('Content-Disposition','attachment; filename="controle-mestre-backup.sqlite3"')]
+            return self._reply(200,payload,'application/vnd.sqlite3',extra_headers=headers)
         if route=='/api/auth/me':
             session=self._session()
             if web_auth.enabled() and not session:return self._json(401,{'error':'Autenticação necessária'})
@@ -375,6 +393,17 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json(200,{'ok':True},extra_headers=headers)
         c=connect()
         try:
+            if route=='/api/admin/database/restore/preview':
+                return self._json(200,inspect_db_backup(args.get('database','')))
+            if route=='/api/admin/database/restore':
+                if args.get('confirm') is not True:
+                    raise ValueError('Confirme explicitamente a substituição do banco.')
+                from backup_manager import make_backup
+                backup_dir=Path(os.environ.get('CM_BACKUP_DIR') or (DB_PATH.parent/'backups'))
+                previous=make_backup(DB_PATH,backup_dir,force=True)
+                report=restore_db_backup(c,args.get('database',''),confirm=True)
+                return self._json(200,{'ok':True,'report':report,
+                    'previous_backup':previous.name if previous else None})
             if route=='/api/excel/preview':
                 return self._json(200,excel_inspect(args.get('workbook',''),filename=args.get('filename','workbook')))
             if route=='/api/excel/import':
