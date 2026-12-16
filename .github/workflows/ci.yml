@@ -1,9 +1,7 @@
 name: CONTROLE MESTRE — Testes
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -29,3 +27,6 @@ jobs:
           node --check web/modules/adaptive.js
           node --check web/modules/fiscal.js
           node --check web/modules/anki_bridge.js
+          node --check web/modules/http.js
+          node --check web/login.js
+          node --check web/migration.js
