@@ -41,6 +41,15 @@ class ExcelControlImportTests(unittest.TestCase):
         again=import_workbook(self.db,blob,confirm=True)
         self.assertTrue(again['already_imported'])
         self.assertEqual(self.db.execute('SELECT COUNT(*) FROM topics').fetchone()[0],2)
+    def test_vertical_cycle_sequence_imports_when_round_cells_are_blank(self):
+        wb=Workbook();ws=wb.active;ws.title='CICLO'
+        ws.append(['','','','','']);ws.append(['','','','tempo','Disciplinas','CICLO 1'])
+        ws.append(['','','',2,'Contabilidade Geral',None])
+        ws.append(['','','',1.5,'Auditoria',None])
+        buff=io.BytesIO();wb.save(buff);blob=base64.b64encode(buff.getvalue()).decode()
+        result=inspect_workbook(blob)
+        self.assertEqual(result['cycle_entries'],2)
+        self.assertEqual([x['subject'] for x in result['cycles']],['Contabilidade Geral','Auditoria'])
     def test_requires_confirmation(self):
         with self.assertRaises(ValueError):import_workbook(self.db,self.workbook_b64())
     def test_rejects_invalid_payload(self):
