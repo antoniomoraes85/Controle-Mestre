@@ -3,6 +3,7 @@ import io
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -10,6 +11,7 @@ from openpyxl import Workbook
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from _isolation import isolate
 import core
+import curriculum_insights
 from excel_control_import import inspect_workbook, import_workbook, read_priorities
 
 
@@ -99,6 +101,20 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_priorities").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_question_history").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT SUM(total),SUM(correct) FROM excel_control_question_history").fetchone()[0:2], (20,15))
+        metrics=core.subject_metrics(self.db)
+        contab=next(item for item in metrics if item["disciplina"]=="Contabilidade Geral")
+        self.assertEqual(contab["questoes"],10)
+        self.assertEqual(contab["acertos"],7)
+        self.assertEqual(contab["questoes_historicas_excel"],10)
+        with patch.object(curriculum_insights,"catalog_lessons",return_value=[]):
+            curriculum=curriculum_insights.report(self.db)
+        contab_topic=next(
+            topic for subject in curriculum["subjects"] if subject["subject"]=="Contabilidade Geral"
+            for topic in subject["topics"] if topic["topic"]=="Conceitos e objetivos"
+        )
+        self.assertEqual(contab_topic["total_questions"],10)
+        self.assertEqual(contab_topic["correct_questions"],7)
+        self.assertEqual(contab_topic["excel_question_total"],10)
         again = import_workbook(self.db, blob, confirm=True)
         self.assertTrue(again["already_imported"])
         self.assertEqual(again["inserted_question_attempts"],0)
