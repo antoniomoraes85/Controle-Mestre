@@ -52,7 +52,7 @@ class DatabaseTransferTests(unittest.TestCase):
             report = restore_database(destination, encoded, confirm=True)
             self.assertEqual(report["counts"]["sessions"], 1)
             self.assertEqual(
-                destination.execute("SELECT subject,minutes FROM sessions").fetchone(),
+                tuple(destination.execute("SELECT subject,minutes FROM sessions").fetchone()),
                 ("Direito Tributário", 45),
             )
             destination.close()
