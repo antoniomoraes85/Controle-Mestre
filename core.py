@@ -174,6 +174,15 @@ def subject_metrics(c,today=None):
     d=all_rows(c,'SELECT subject,COUNT(*) cnt,AVG(progress) progress FROM topics GROUP BY subject')
     rev=all_rows(c,"SELECT subject,COUNT(*) overdue FROM reviews WHERE status='Pendente' AND due_on<? GROUP BY subject",(today.isoformat(),))
     qm={x['subject']:x for x in q};sm={x['subject']:x for x in s};dm={x['subject']:x for x in d};rm={x['subject']:x for x in rev}
+    try:
+        excel_q=all_rows(c,'SELECT subject,SUM(total) total,SUM(correct) correct FROM excel_control_question_history GROUP BY subject')
+    except Exception:
+        excel_q=[]
+    eqm={x['subject']:x for x in excel_q}
+    for row in excel_q:
+        current=qm.setdefault(row['subject'],{'subject':row['subject'],'total':0,'correct':0})
+        current['total']=(current.get('total') or 0)+(row.get('total') or 0)
+        current['correct']=(current.get('correct') or 0)+(row.get('correct') or 0)
     out=[]
     for item in all_rows(c,'SELECT name,weight,area FROM subjects ORDER BY weight DESC,name'):
         name=item['name']; questions=qm.get(name,{});session=sm.get(name,{});topics=dm.get(name,{});reviews=rm.get(name,{})
@@ -187,7 +196,7 @@ def subject_metrics(c,today=None):
         score=item['weight']*(1+.9*weakness+.65*neglect+.45*incomplete+.18*min(overdue,5))
         out.append({'disciplina':name,'bloco':item['area'],'peso':item['weight'],
                     'horas':round(int(session.get('minutes') or 0)/60,2),'questoes':n,
-                    'acertos':good,'rendimento':rate,'progresso':round(float(progress),1) if progress is not None else None,
+                    'acertos':good,'rendimento':rate,'questoes_historicas_excel':int((eqm.get(name) or {}).get('total') or 0),'progresso':round(float(progress),1) if progress is not None else None,
                     'dias_sem_estudar':gap,'revisoes_vencidas':overdue,'prioridade':round(score,2)})
     return sorted(out,key=lambda x:-x['prioridade'])
 
