@@ -11,7 +11,6 @@ import io
 import math
 import re
 from datetime import datetime, timedelta, time
-from pathlib import PurePath
 
 from openpyxl import load_workbook
 
@@ -198,6 +197,8 @@ def _sheet_catalog(ws, subject):
 def _priority_subject(section_title):
     cleaned = re.sub(r"^\s*\d+\s*[º°o]?\s*[—–-]\s*", "", str(section_title or ""))
     key = norm(cleaned)
+    if key == "ti" or key.startswith("ti "):
+        return "Tecnologia da Informação"
     rules = (
         ("contabilidade geral", "Contabilidade Geral"),
         ("legislacao tributaria", "Legislação Tributária RS I"),
@@ -207,7 +208,6 @@ def _priority_subject(section_title):
         ("direito administrativo", "Direito Administrativo"),
         ("direito constitucional", "Direito Constitucional"),
         ("tecnologia da informacao", "Tecnologia da Informação"),
-        (" ti", "Tecnologia da Informação"),
         ("direito empresarial", "Direito Empresarial"),
         ("direito civil", "Direito Civil"),
         ("portugues", "Português"),
