@@ -540,10 +540,12 @@ def _prepare_import_tables(c):
     c.execute("""CREATE TABLE IF NOT EXISTS excel_control_imports(
       id INTEGER PRIMARY KEY, digest TEXT NOT NULL UNIQUE, imported_at TEXT NOT NULL,
       lesson_rows INTEGER NOT NULL, cycle_rows INTEGER NOT NULL, filename TEXT NOT NULL,
-      question_rows INTEGER NOT NULL DEFAULT 0)""")
+      question_rows INTEGER NOT NULL DEFAULT 0, session_rows INTEGER NOT NULL DEFAULT 0)""")
     columns = {row[1] for row in c.execute("PRAGMA table_info(excel_control_imports)")}
     if "question_rows" not in columns:
         c.execute("ALTER TABLE excel_control_imports ADD COLUMN question_rows INTEGER NOT NULL DEFAULT 0")
+    if "session_rows" not in columns:
+        c.execute("ALTER TABLE excel_control_imports ADD COLUMN session_rows INTEGER NOT NULL DEFAULT 0")
     c.execute("""CREATE TABLE IF NOT EXISTS excel_control_priorities(
       id INTEGER PRIMARY KEY, digest TEXT NOT NULL, subject TEXT NOT NULL,
       subject_rank INTEGER NOT NULL, section_title TEXT NOT NULL,
