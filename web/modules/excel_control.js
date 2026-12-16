@@ -80,6 +80,7 @@ export function renderExcelControl(container){
           <article class="metric"><label>Aulas marcadas concluídas</label><div class="num">${p.completed_lessons}</div></article>
           <article class="metric"><label>Etapas de ciclo</label><div class="num">${p.cycle_entries}</div></article>
           <article class="metric"><label>Prioridades</label><div class="num">${p.priority_count}</div></article>
+          <article class="metric"><label>Questões históricas</label><div class="num">${p.question_total}</div></article>
         </div>
         <p><b>Arquivo:</b> ${esc(p.filename)}</p>
         <p><b>Abas:</b> ${p.sheets.map(esc).join(' · ')}</p>
@@ -90,6 +91,10 @@ export function renderExcelControl(container){
         <details><summary>Etapas de ciclo reconhecidas</summary>
           <div class="table-wrap"><table class="act-table"><thead><tr><th>Ciclo</th><th>Etapas</th><th>Horas previstas</th></tr></thead>
           <tbody>${p.cycle_summary.map(x=>`<tr><td>${x.round}</td><td>${x.entries}</td><td>${Number(x.hours).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td></tr>`).join('')}</tbody></table></div>
+        </details>
+        <details><summary>Questões históricas por disciplina (sem data)</summary>
+          <div class="table-wrap"><table class="act-table"><thead><tr><th>Disciplina</th><th>Lotes</th><th>Questões</th><th>Acertos</th><th>Rendimento</th></tr></thead>
+          <tbody>${p.question_summary.map(x=>`<tr><td>${esc(x.subject)}</td><td>${x.attempts}</td><td>${x.total}</td><td>${x.correct}</td><td>${Number(x.rate*100).toLocaleString('pt-BR',{maximumFractionDigits:1})}%</td></tr>`).join('')}</tbody></table></div>
         </details>
         <details><summary>Prévia das prioridades (até 12 primeiras)</summary>
           <div class="table-wrap"><table class="act-table"><thead><tr><th>Matéria</th><th>Ordem</th><th>Conteúdo</th><th>Prioridade</th></tr></thead>
@@ -115,11 +120,15 @@ export function renderExcelControl(container){
           const result=await api('excel/import',{
             workbook:preview.workbook,filename:selected.name,confirm:true
           });
-          out.innerHTML=`<div class="info-box"><b>${result.already_imported?'Esta planilha já havia sido importada.':'Importação concluída.'}</b><br>
+          const title=result.already_imported
+            ?(result.synchronized?'Planilha já importada; dados complementares sincronizados.':'Esta planilha já havia sido importada.')
+            :'Importação concluída.';
+          out.innerHTML=`<div class="info-box"><b>${title}</b><br>
             Aulas/assuntos novos: ${result.inserted_lessons}.<br>
             Progressos existentes atualizados: ${result.updated_progress||0}.<br>
             Etapas de ciclo criadas: ${result.inserted_cycle_rows}.<br>
-            Prioridades importadas: ${result.inserted_priorities}.</div>`;
+            Prioridades importadas: ${result.inserted_priorities}.<br>
+            Lotes de questões históricas importados: ${result.inserted_question_attempts||0} (${result.question_total||0} questões).</div>`;
           preview=null;
           const data=await api('excel/priorities');
           saved.innerHTML=`<section class="panel"><div class="panel-head"><h3>Prioridades estratégicas importadas</h3>
