@@ -2,13 +2,13 @@ services:
   - type: web
     name: controle-mestre-pessoal
     runtime: python
-    plan: 0.5c-512mb
+    plan: "0.5c-512mb"
     region: ohio
     branch: feat/prioridade-inteligente-catalogo-v088
     buildCommand: pip install -r requirements-web.txt
     startCommand: python web_server.py --host 0.0.0.0 --port $PORT --no-browser
     healthCheckPath: /api/health
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     disk:
       name: controle-mestre-data
       mountPath: /var/data
