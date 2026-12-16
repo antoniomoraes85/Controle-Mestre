@@ -467,24 +467,19 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
     report = inspect_workbook(blob_b64, filename=filename)
     digest = report["sha256"]
     _prepare_import_tables(c)
-
-    if c.execute("SELECT 1 FROM excel_control_imports WHERE digest=?", (digest,)).fetchone():
-        return {
-            "already_imported": True,
-            "inserted_lessons": 0,
-            "updated_progress": 0,
-            "inserted_cycle_rows": 0,
-            "inserted_priorities": 0,
-            "report": report,
-        }
+    existing = c.execute(
+        "SELECT id,question_rows FROM excel_control_imports WHERE digest=?", (digest,)
+    ).fetchone()
+    already_imported = existing is not None
 
     from cycle_planner import prepare as cycle_prepare
-
     cycle_prepare(c)
+
     inserted_lessons = 0
     updated_progress = 0
     inserted_cycles = 0
     inserted_priorities = 0
+    inserted_question_attempts = 0
     now = datetime.now().astimezone().isoformat(timespec="seconds")
 
     try:
@@ -508,37 +503,40 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
                 )
                 updated_progress += changed.rowcount
 
-        cycle_ids = {}
-        for item in report["cycles"]:
-            round_no = int(item["round"])
-            if round_no not in cycle_ids:
-                title = f"Ciclo importado da planilha — CICLO {round_no}"
-                cur = c.execute(
-                    """INSERT INTO study_cycle_definitions(title,kind,parent_id,round_number,created_at)
-                       VALUES(?,'Ciclo',NULL,1,?)""",
-                    (title, now),
-                )
-                cycle_ids[round_no] = cur.lastrowid
+        # Uma importação anterior pode já ter criado os ciclos. Não os duplica
+        # ao sincronizar posteriormente o histórico de questões ou prioridades.
+        if not already_imported:
+            cycle_ids = {}
+            for item in report["cycles"]:
+                round_no = int(item["round"])
+                if round_no not in cycle_ids:
+                    title = f"Ciclo importado da planilha — CICLO {round_no}"
+                    cur = c.execute(
+                        """INSERT INTO study_cycle_definitions(title,kind,parent_id,round_number,created_at)
+                           VALUES(?,'Ciclo',NULL,1,?)""",
+                        (title, now),
+                    )
+                    cycle_ids[round_no] = cur.lastrowid
 
-            total_blocks = max(1, int(round(item["hours"] * 2)))
-            position = c.execute(
-                "SELECT COALESCE(MAX(position),0)+1 FROM study_cycle_segments WHERE cycle_id=?",
-                (cycle_ids[round_no],),
-            ).fetchone()[0]
-            part = 1
-            parts = math.ceil(total_blocks / 12)
-            while total_blocks > 0:
-                blocks = min(12, total_blocks)
-                topic = "" if parts == 1 else f"Parte {part}/{parts} — duração importada do Excel"
-                c.execute(
-                    """INSERT INTO study_cycle_segments(cycle_id,position,subject,topic,method,blocks)
-                       VALUES(?,?,?,?,?,?)""",
-                    (cycle_ids[round_no], position, item["subject"], topic, "Teoria", blocks),
-                )
-                inserted_cycles += 1
-                total_blocks -= blocks
-                position += 1
-                part += 1
+                total_blocks = max(1, int(round(item["hours"] * 2)))
+                position = c.execute(
+                    "SELECT COALESCE(MAX(position),0)+1 FROM study_cycle_segments WHERE cycle_id=?",
+                    (cycle_ids[round_no],),
+                ).fetchone()[0]
+                part = 1
+                parts = math.ceil(total_blocks / 12)
+                while total_blocks > 0:
+                    blocks = min(12, total_blocks)
+                    topic = "" if parts == 1 else f"Parte {part}/{parts} — duração importada do Excel"
+                    c.execute(
+                        """INSERT INTO study_cycle_segments(cycle_id,position,subject,topic,method,blocks)
+                           VALUES(?,?,?,?,?,?)""",
+                        (cycle_ids[round_no], position, item["subject"], topic, "Teoria", blocks),
+                    )
+                    inserted_cycles += 1
+                    total_blocks -= blocks
+                    position += 1
+                    part += 1
 
         for item in report["priorities"]:
             cur = c.execute(
@@ -550,22 +548,47 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
             )
             inserted_priorities += cur.rowcount
 
-        c.execute(
-            """INSERT INTO excel_control_imports(digest,imported_at,lesson_rows,cycle_rows,filename)
-               VALUES(?,?,?,?,?)""",
-            (digest, now, inserted_lessons, inserted_cycles, report["filename"]),
-        )
+        for item in report["question_attempts"]:
+            cur = c.execute(
+                """INSERT OR IGNORE INTO excel_control_question_history
+                   (digest,subject,lesson,topic,cycle_number,total,correct,created_at)
+                   VALUES(?,?,?,?,?,10,?,?)""",
+                (digest, item["subject"], item["lesson"], item["topic"],
+                 item["cycle_number"], item["correct"], now),
+            )
+            inserted_question_attempts += cur.rowcount
+
+        if already_imported:
+            c.execute(
+                "UPDATE excel_control_imports SET question_rows=? WHERE digest=?",
+                (c.execute(
+                    "SELECT COUNT(*) FROM excel_control_question_history WHERE digest=?", (digest,)
+                ).fetchone()[0], digest),
+            )
+        else:
+            c.execute(
+                """INSERT INTO excel_control_imports
+                   (digest,imported_at,lesson_rows,cycle_rows,filename,question_rows)
+                   VALUES(?,?,?,?,?,?)""",
+                (digest, now, inserted_lessons, inserted_cycles, report["filename"],
+                 inserted_question_attempts),
+            )
         c.commit()
     except Exception:
         c.rollback()
         raise
 
+    synchronized = bool(updated_progress or inserted_priorities or inserted_question_attempts)
     return {
-        "already_imported": False,
+        "already_imported": already_imported,
+        "synchronized": synchronized,
         "inserted_lessons": inserted_lessons,
         "updated_progress": updated_progress,
         "inserted_cycle_rows": inserted_cycles,
         "inserted_priorities": inserted_priorities,
+        "inserted_question_attempts": inserted_question_attempts,
+        "question_total": inserted_question_attempts * 10,
+        "question_correct": sum(item["correct"] for item in report["question_attempts"]),
         "report": report,
     }
 
