@@ -382,6 +382,32 @@ def inspect_workbook(blob_b64, filename="workbook"):
             cycle_summary[key]["entries"] += 1
             cycle_summary[key]["hours"] += item["hours"]
 
+        question_attempts = []
+        question_summary = {}
+        for lesson_item in subjects:
+            for attempt in lesson_item.get("question_attempts", []):
+                record = {
+                    "subject": lesson_item["subject"],
+                    "lesson": lesson_item["lesson"],
+                    "topic": lesson_item["topic"],
+                    "cycle_number": attempt["cycle_number"],
+                    "total": 10,
+                    "correct": attempt["score"],
+                }
+                question_attempts.append(record)
+                key = record["subject"]
+                question_summary.setdefault(key, {
+                    "subject": key, "attempts": 0, "total": 0, "correct": 0
+                })
+                question_summary[key]["attempts"] += 1
+                question_summary[key]["total"] += 10
+                question_summary[key]["correct"] += attempt["score"]
+
+        for item in question_summary.values():
+            item["rate"] = item["correct"] / item["total"] if item["total"] else None
+
+        if question_attempts:
+            warnings.append("As notas registradas nas colunas CICLO são importadas como lotes históricos de 10 questões por assunto, sem data. Entram no rendimento acumulado por assunto, mas não nas métricas diárias, semanais ou mensais.")
         if "Registro_Tempos" in wb.sheetnames:
             warnings.append("O histórico Registro_Tempos não foi importado automaticamente: contém registros pausados/zerados e entradas muito curtas que exigem conferência para não inflar horas.")
         warnings.append("Totais e rendimentos calculados por fórmulas no Excel não são importados como fatos. O CONTROLE MESTRE recalculará os indicadores a partir dos novos registros.")
@@ -394,6 +420,12 @@ def inspect_workbook(blob_b64, filename="workbook"):
             "subjects": subjects,
             "cycles": cycles,
             "priorities": priorities,
+            "question_attempts": question_attempts,
+            "question_summary": sorted(question_summary.values(), key=lambda x: x["subject"]),
+            "question_count": len(question_attempts),
+            "question_total": len(question_attempts) * 10,
+            "question_correct": sum(item["correct"] for item in question_attempts),
+            "question_rate": (sum(item["correct"] for item in question_attempts) / (len(question_attempts) * 10) if question_attempts else None),
             "subject_summary": sorted(summary.values(), key=lambda x: x["subject"]),
             "cycle_summary": [cycle_summary[key] for key in sorted(cycle_summary)],
             "lesson_count": len(subjects),
