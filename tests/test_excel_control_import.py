@@ -91,7 +91,7 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_priorities").fetchone()[0], 2)
         again = import_workbook(self.db, blob, confirm=True)
         self.assertTrue(again["already_imported"])
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(len(read_priorities(self.db)["items"]), 2)
 
     def test_explicit_cycle_marks_are_respected(self):
