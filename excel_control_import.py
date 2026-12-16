@@ -42,14 +42,21 @@ def _sheet_catalog(ws, subject):
     topic_col=next((j for j,v in enumerate(cells) if 'assunto' in v or 'conteudo' in v),None)
     if lesson_col is None or topic_col is None:return []
     found=[]
+    started=False
     for row in rows[i+1:]:
         lesson=row[lesson_col] if lesson_col<len(row) else None
         topic=row[topic_col] if topic_col<len(row) else None
+        # A primeira linha vazia encerra a tabela principal; blocos posteriores
+        # (revisões, ciclos e resumos) não devem duplicar as aulas.
+        if not lesson and not topic:
+            if started:break
+            continue
         if not lesson or not topic:continue
         lesson=str(lesson).strip();topic=str(topic).strip()
-        if not re.match(r'^(aula|módulo|modulo)\s',lesson,re.I):continue
+        if not re.match(r'^(aula|módulo|modulo)\\s',lesson,re.I):continue
         if len(topic)>1500:continue
         found.append({'subject':subject,'lesson':lesson,'topic':topic})
+        started=True
     return found
 
 def inspect_workbook(blob_b64):
