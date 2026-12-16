@@ -163,6 +163,12 @@ def _sheet_catalog(ws, subject):
     if not any(token in status_header for token in ("teoria", "status", "visto", "estudado")):
         status_col = None
 
+    cycle_cols = []
+    for col, value in enumerate(rows[header_index]):
+        match = re.fullmatch(r"ciclo\\s*(\\d+)", norm(value))
+        if match:
+            cycle_cols.append((col, int(match.group(1))))
+
     found = []
     started = False
     for row in rows[header_index + 1:]:
@@ -183,12 +189,20 @@ def _sheet_catalog(ws, subject):
             continue
 
         raw_status = row[status_col] if status_col is not None and status_col < len(row) else None
+        attempts = []
+        for col, cycle_number in cycle_cols:
+            value = row[col] if col < len(row) else None
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                score = float(value)
+                if 0 <= score <= 10 and score.is_integer():
+                    attempts.append({"cycle_number": cycle_number, "score": int(score)})
         found.append({
             "subject": subject,
             "lesson": lesson,
             "topic": topic,
             "progress": _progress(raw_status),
             "status": str(raw_status).strip() if raw_status not in (None, "") else "",
+            "question_attempts": attempts,
         })
         started = True
     return found
