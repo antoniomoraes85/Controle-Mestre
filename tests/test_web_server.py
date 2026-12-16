@@ -90,8 +90,8 @@ class WebServerTests(unittest.TestCase):
     def test_excel_control_import_routes_and_persisted_priorities(self):
         wb=Workbook()
         ws=wb.active;ws.title='Contab G.A.'
-        ws['D4']='Teoria';ws['B5']='Aula';ws['C5']='Assunto'
-        ws['B6']='Aula 00';ws['C6']='Conceitos contábeis';ws['D6']='OK'
+        ws['D4']='Teoria';ws['B5']='Aula';ws['C5']='Assunto';ws['G5']='CICLO 1'
+        ws['B6']='Aula 00';ws['C6']='Conceitos contábeis';ws['D6']='OK';ws['G6']=8
         cycle=wb.create_sheet('CICLO')
         cycle.append(['','','','tempo','Disciplinas','CICLO 1'])
         cycle.append(['','','',2,'Contabilidade Geral',None])
@@ -106,13 +106,20 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(code,200)
         self.assertEqual(preview['lesson_count'],1)
         self.assertEqual(preview['completed_lessons'],1)
+        self.assertEqual(preview['question_total'],10)
+        self.assertEqual(preview['question_correct'],8)
         code,result=self.call('/api/excel/import',dict(args,confirm=True))
         self.assertEqual(code,200)
         self.assertEqual(result['inserted_lessons'],1)
         self.assertEqual(result['inserted_priorities'],1)
+        self.assertEqual(result['inserted_question_attempts'],1)
         code,priorities=self.call('/api/excel/priorities')
         self.assertEqual(code,200)
         self.assertEqual(len(priorities['items']),1)
+        overview=self.call('/api/overview')[1]
+        contab=next(item for item in overview['subjects'] if item['disciplina']=='Contabilidade Geral')
+        self.assertEqual(contab['questoes'],10)
+        self.assertEqual(contab['questoes_historicas_excel'],10)
         code,again=self.call('/api/excel/import',dict(args,confirm=True))
         self.assertEqual(code,200)
         self.assertTrue(again['already_imported'])
