@@ -6,6 +6,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
 from openpyxl import Workbook
 from http.server import ThreadingHTTPServer
@@ -99,6 +100,9 @@ class WebServerTests(unittest.TestCase):
         priority.append(['','','1º — CONTABILIDADE GERAL E AVANÇADA'])
         priority.append(['','','Ranking','Aula/PDF','Prioridade'])
         priority.append(['','',1,'Aula 02 — Partidas dobradas','ESSENCIAL'])
+        times=wb.create_sheet('Registro_Tempos')
+        times.append(['Inicio','Fim','Disciplina','Ciclo','Tempo da sessao','Celula','Situacao'])
+        times.append([datetime(2026,11,4,8,0),datetime(2026,11,4,9,0),'Contabilidade Geral','CICLO 1',timedelta(minutes=60),'G6','ENCERRADO'])
         buff=io.BytesIO();wb.save(buff)
         payload=base64.b64encode(buff.getvalue()).decode('ascii')
         args={'workbook':payload,'filename':'Controle SEFAZ.xlsm'}
@@ -108,11 +112,14 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(preview['completed_lessons'],1)
         self.assertEqual(preview['question_total'],10)
         self.assertEqual(preview['question_correct'],8)
+        self.assertEqual(preview['session_count'],1)
+        self.assertEqual(preview['session_minutes'],60)
         code,result=self.call('/api/excel/import',dict(args,confirm=True))
         self.assertEqual(code,200)
         self.assertEqual(result['inserted_lessons'],1)
         self.assertEqual(result['inserted_priorities'],1)
         self.assertEqual(result['inserted_question_attempts'],1)
+        self.assertEqual(result['inserted_sessions'],1)
         code,priorities=self.call('/api/excel/priorities')
         self.assertEqual(code,200)
         self.assertEqual(len(priorities['items']),1)
@@ -120,6 +127,7 @@ class WebServerTests(unittest.TestCase):
         contab=next(item for item in overview['subjects'] if item['disciplina']=='Contabilidade Geral')
         self.assertEqual(contab['questoes'],10)
         self.assertEqual(contab['questoes_historicas_excel'],10)
+        self.assertEqual(contab['horas'],1.0)
         code,again=self.call('/api/excel/import',dict(args,confirm=True))
         self.assertEqual(code,200)
         self.assertTrue(again['already_imported'])
