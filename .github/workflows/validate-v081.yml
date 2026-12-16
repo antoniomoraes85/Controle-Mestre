@@ -10,6 +10,7 @@ on:
       - feat/usabilidade-catalogo-ciclos-v086
       - feat/planejamento-ciclico-integrado-v087
       - feat/prioridade-inteligente-catalogo-v088
+      - feat/importador-controle-sefaz-xlsm
   pull_request:
     branches:
       - feat/cronogramas-identidade-v07
@@ -30,8 +31,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Instalar dependência do importador Excel
+        run: python -m pip install 'openpyxl>=3.1,<4'
       - name: Testes Python da suite completa
-        run: python -m unittest discover -s tests -v
+        run: |
+          python -m compileall -q excel_control_import.py web_server.py
+          python -m unittest discover -s tests -v
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -49,3 +54,4 @@ jobs:
           node --check web/modules/sources.js
           node --check web/modules/curriculum.js
           node --check web/modules/cycle_planner.js
+          node --check web/modules/excel_control.js
