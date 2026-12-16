@@ -103,7 +103,7 @@ export function renderExcelControl(container){
         ${p.warnings.length?`<div class="info-box" style="margin-top:12px"><b>Atenção</b><ul>${p.warnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
         <p>Na confirmação, aulas, status de conclusão, ciclos e prioridades serão adicionados.
           O progresso importado pode elevar o progresso de um assunto, mas nunca reduzi-lo.
-          Registros de horas/questões e fórmulas não são migrados automaticamente.</p>
+          As notas brutas das colunas CICLO entram como histórico de questões sem data; não entram nas métricas diárias/semanais/mensais. O histórico de cronômetro e fórmulas não é migrado.</p>
         <div class="form-actions"><button class="btn ghost" id="excel-control-cancel">Cancelar</button>
           <button class="btn primary" id="excel-control-import">Confirmar importação</button></div>
       </div></div>`;
