@@ -6,7 +6,6 @@ import mimetypes
 import os
 import re
 import threading
-import sqlite3
 import tempfile
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -174,6 +173,10 @@ class AppHandler(BaseHTTPRequestHandler):
             login_js=WEB/'login.js'
             if not login_js.is_file():return self._json(404,{'error':'Arquivo não encontrado'})
             return self._reply(200,login_js.read_bytes(),'text/javascript; charset=utf-8')
+        if web_auth.enabled() and route=='/migration' and not self._session():
+            return self._redirect('/login')
+        if web_auth.enabled() and route=='/api/admin/database/export' and not self._session():
+            return self._json(401,{'error':'Sessão expirada. Entre novamente.'})
         if route=='/migration':
             migration_file=WEB/'migration.html'
             if not migration_file.is_file():return self._json(503,{'error':'Página de migração ausente'})
@@ -365,7 +368,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             return self._json(415,{'error':'Envie JSON'})
         length=int(self.headers.get('Content-Length','0') or 0)
-        if not 0<length<=17*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 17 MB'})
+        if not 0<length<=56*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 56 MB'})
         if self.headers.get('Sec-Fetch-Site','same-origin') not in ('same-origin','none'):return self._json(403,{'error':'Acesso de outro site bloqueado'})
         try: args=json.loads(self.rfile.read(length).decode('utf-8'))
         except (ValueError,UnicodeDecodeError):return self._json(400,{'error':'JSON inválido'})
