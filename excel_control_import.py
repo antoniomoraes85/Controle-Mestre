@@ -579,6 +579,8 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
     inserted_cycles = 0
     inserted_priorities = 0
     inserted_question_attempts = 0
+    inserted_sessions = 0
+    inserted_session_minutes = 0
     now = datetime.now().astimezone().isoformat(timespec="seconds")
 
     try:
@@ -657,27 +659,48 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
             )
             inserted_question_attempts += cur.rowcount
 
+        for item in report["sessions"]:
+            fingerprint = hashlib.sha256(
+                f"{digest}:session:{item['source_row']}:{item['started_at']}".encode("utf-8")
+            ).hexdigest()
+            notes = (
+                f"Importado de Registro_Tempos, linha {item['source_row']}; "
+                f"situação original: {item['status']}; duração original: "
+                f"{int(item['duration_seconds'])} segundos. Método e tipo de dia não informados no Excel."
+            )
+            cur = c.execute(
+                """INSERT OR IGNORE INTO sessions
+                   (day,subject,topic,method,minutes,day_type,notes,source,fingerprint,cycle)
+                   VALUES(?,?,'','Não informado',?,'Não informado',?,'excel-control-import',?,?)""",
+                (item["day"], item["subject"], item["minutes"], notes, fingerprint, item["cycle"]),
+            )
+            inserted_sessions += cur.rowcount
+            if cur.rowcount:
+                inserted_session_minutes += item["minutes"]
+
         if already_imported:
             c.execute(
-                "UPDATE excel_control_imports SET question_rows=? WHERE digest=?",
+                """UPDATE excel_control_imports
+                   SET question_rows=?,session_rows=session_rows+?
+                   WHERE digest=?""",
                 (c.execute(
                     "SELECT COUNT(*) FROM excel_control_question_history WHERE digest=?", (digest,)
-                ).fetchone()[0], digest),
+                ).fetchone()[0], inserted_sessions, digest),
             )
         else:
             c.execute(
                 """INSERT INTO excel_control_imports
-                   (digest,imported_at,lesson_rows,cycle_rows,filename,question_rows)
-                   VALUES(?,?,?,?,?,?)""",
+                   (digest,imported_at,lesson_rows,cycle_rows,filename,question_rows,session_rows)
+                   VALUES(?,?,?,?,?,?,?)""",
                 (digest, now, inserted_lessons, inserted_cycles, report["filename"],
-                 inserted_question_attempts),
+                 inserted_question_attempts, inserted_sessions),
             )
         c.commit()
     except Exception:
         c.rollback()
         raise
 
-    synchronized = bool(updated_progress or inserted_priorities or inserted_question_attempts)
+    synchronized = bool(updated_progress or inserted_priorities or inserted_question_attempts or inserted_sessions)
     return {
         "already_imported": already_imported,
         "synchronized": synchronized,
@@ -686,6 +709,8 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
         "inserted_cycle_rows": inserted_cycles,
         "inserted_priorities": inserted_priorities,
         "inserted_question_attempts": inserted_question_attempts,
+        "inserted_sessions": inserted_sessions,
+        "inserted_session_minutes": inserted_session_minutes,
         "question_total": inserted_question_attempts * 10,
         "question_correct": sum(item["correct"] for item in report["question_attempts"]),
         "report": report,
