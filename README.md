@@ -2,11 +2,25 @@
 
 Plataforma de planejamento e controle inteligente de estudos.
 
+## Acesso online privado — preparação em andamento
+
+A branch feat/online-secure-render prepara o painel para implantação pessoal no Render:
+- HTTPS, login individual, sessão segura e proteção CSRF.
+- SQLite em disco persistente, backup de inicialização e exportação/restauração autenticada.
+- Página /migration para transferir o banco local para a instância hospedada.
+- Blueprint render.yaml com plano Starter e disco persistente.
+
+**Esta configuração ainda não está publicada.** É necessário integrar a branch, criar o serviço no Render, informar usuário/senha no painel de segredos e homologar a instância. Não existe URL pública ativa neste momento. O custo base previsto é aproximadamente US$ 7,25/mês, sem excedentes ou impostos.
+
+Consulte [Implantação online privada](docs/IMPLANTACAO_ONLINE_RENDER.md) antes de criar o serviço.
+
+**Limitações online conhecidas:** AnkiConnect e pastas locais de PDFs continuam dependentes do computador; a nuvem não consegue acessar esses recursos locais automaticamente. Os PDFs precisam de uma etapa própria de upload.
+
 ## Referência histórica
 
 O projeto retoma a plataforma anterior apresentada pelo canal **Atrator Concursos** em 18/09/2023: [PLATAFORMA CONTROLE MESTRE](https://youtu.be/NAwtZ3KIxao). A descrição pública apresenta planejamento semanal, adaptação à rotina, metas diárias, estudos guiados, revisões, simulados, redações, desempenho por tópico e apostilas de apoio. O vídeo foi identificado por seus metadados; não houve auditoria visual de todas as telas.
 
-## Versão atual: v0.6.2 (catálogo visível e TEC Concursos Avançado; homologação Windows pendente)
+## Versão local atual: v0.8.8 (painel web e importador Excel; homologação Windows pendente)
 
 - **Painel web local + Python + SQLite**: execução local e monousuário; Streamlit permanece como interface legada.
 - Metas semanais, cronômetro, ciclos de 1 a 10, questões, erros e revisões.
@@ -38,7 +52,7 @@ Também há lançadores para Windows e Linux/macOS. O banco é criado localmente
 
 **O repositório está público.** Nunca commitar bancos SQLite, planilhas, históricos de estudo/Anki, arquivos protegidos por direitos autorais, credenciais, segredos ou backups pessoais. O `.gitignore` cobre os formatos e diretórios locais mais frequentes. Para comercialização proprietária, considere tornar o repositório privado.
 
-Esta versão **não deve ser publicada na internet para usuários externos**: ainda não possui autenticação nem separação segura de dados.
+A aplicação local não deve ser exposta diretamente à internet. Para uso remoto, implantar somente pelo Blueprint protegido por autenticação e HTTPS, após revisão e homologação.
 
 Consulte [PLANO_DE_EVOLUCAO_E_NEGOCIO.md](PLANO_DE_EVOLUCAO_E_NEGOCIO.md) para a estratégia de evolução e lançamento.
 
