@@ -32,7 +32,7 @@ async function draw(root){
           .map(g=>`<details class="cm-curr-subject" ${selectedSubject?'open':''}>
              <summary><div class="cm-curr-title"><strong>${h(g.subject)}</strong>
                <span>${g.topic_count} assuntos · ${g.questions} questões ·
-                Rendimento: ${g.question_rate==null?'Sem amostra':pc(g.question_rate*100)}</span>
+                Rendimento: ${g.question_rate==null?'Sem amostra':pc(g.question_rate*100)}${g.excel_questions?` · ${g.excel_questions} históricas sem data`:''}</span>
                </div><div class="cm-curr-subj-progress">${progress(g.progress_pct)}
                 <b>${pc(g.progress_pct)}</b></div></summary>
               ${g.topic_count? `<div class="table-wrap"><table class="act-table cm-curr-table">
@@ -57,7 +57,7 @@ async function draw(root){
                   <td>${progress(t.progress)}
                      <span>${pc(t.progress)} · ${h(t.status)}</span></td>
                   <td>${t.total_questions? `${t.correct_questions}/${t.total_questions}
-                     <strong>${pc(t.question_rate*100)}</strong>`:'Ainda não registrado'}</td>
+                     <strong>${pc(t.question_rate*100)}</strong>${t.excel_question_total?`<small class="cm-curr-origin">${t.excel_question_total} questões históricas do Excel, sem data</small>`:''}`:'Ainda não registrado'}</td>
                   <td>${t.pdfs.length?t.pdfs.map(p=>`<button type="button" class="btn small" data-action="open-material" data-id="${p.id}" title="${h(p.name)}">${h(p.type)} ↗</button>`).join('<br>'):
                       '<span class="cm-inc-unknown">Sem vínculo</span>'}</td>
                   <td>${t.entry_id?
