@@ -73,8 +73,8 @@ def credentials_valid(username: str, password: str) -> bool:
     expected_password = os.environ.get("CM_AUTH_PASSWORD", "")
     return (
         bool(expected_user and expected_password)
-        and hmac.compare_digest(str(username), expected_user)
-        and hmac.compare_digest(str(password), expected_password)
+        and hmac.compare_digest(str(username).encode('utf-8'), expected_user.encode('utf-8'))
+        and hmac.compare_digest(str(password).encode('utf-8'), expected_password.encode('utf-8'))
     )
 
 
@@ -141,8 +141,8 @@ def csrf_valid(session: dict, header_token: str, cookie_header: str) -> bool:
     expected = str(session.get("csrf", ""))
     return (
         bool(expected)
-        and hmac.compare_digest(str(morsel.value), expected)
-        and hmac.compare_digest(str(header_token), expected)
+        and hmac.compare_digest(str(morsel.value).encode('utf-8'), expected.encode('utf-8'))
+        and hmac.compare_digest(str(header_token).encode('utf-8'), expected.encode('utf-8'))
     )
 
 
