@@ -3,6 +3,7 @@ import io
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from unittest.mock import patch
 from pathlib import Path
 
@@ -71,6 +72,12 @@ class ExcelControlImportTests(unittest.TestCase):
         prioridades.append(["", "", "Ranking", "Aula", "Prioridade"])
         prioridades.append(["", "", 1, "Banco de dados", "MUITO IMPORTANTE"])
 
+        tempos = wb.create_sheet("Registro_Tempos")
+        tempos.append(["Inicio","Fim","Disciplina","Ciclo","Tempo da sessao","Celula","Situacao"])
+        tempos.append([datetime(2026,11,4,8,0),datetime(2026,11,4,9,0),"Contabilidade Geral","CICLO 1",timedelta(minutes=60),"G6","ENCERRADO"])
+        tempos.append([datetime(2026,11,4,9,0),datetime(2026,11,4,9,2),"Contabilidade Geral","CICLO 1",timedelta(minutes=2),"G6","PAUSADO"])
+        tempos.append([datetime(2026,11,4,9,2),datetime(2026,11,4,9,2),"Contabilidade Geral","CICLO 1",timedelta(0),"G6","ZERADO"])
+
         buff = io.BytesIO()
         wb.save(buff)
         return base64.b64encode(buff.getvalue()).decode("ascii")
@@ -84,6 +91,9 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(report["question_count"], 2)
         self.assertEqual(report["question_total"], 20)
         self.assertEqual(report["question_correct"], 15)
+        self.assertEqual(report["session_count"], 1)
+        self.assertEqual(report["session_minutes"], 60)
+        self.assertEqual(report["session_skipped"], 2)
         self.assertEqual(report["subjects"][0]["subject"], "Contabilidade Geral")
         self.assertEqual(report["cycles"][0]["subject"], "Português")
         self.assertEqual(report["cycles"][1]["subject"], "Reforma Tributária — LC 227")
@@ -95,17 +105,23 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(result["inserted_cycle_rows"], 2)
         self.assertEqual(result["inserted_priorities"], 2)
         self.assertEqual(result["inserted_question_attempts"], 2)
+        self.assertEqual(result["inserted_sessions"], 1)
+        self.assertEqual(result["inserted_session_minutes"], 60)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_definitions").fetchone()[0], 1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_segments").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_priorities").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_question_history").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 1)
+        session=self.db.execute("SELECT day,minutes,cycle,method,day_type FROM sessions").fetchone()
+        self.assertEqual(tuple(session),("2026-11-04",60,1,"Não informado","Não informado"))
         self.assertEqual(self.db.execute("SELECT SUM(total),SUM(correct) FROM excel_control_question_history").fetchone()[0:2], (20,15))
         metrics=core.subject_metrics(self.db)
         contab=next(item for item in metrics if item["disciplina"]=="Contabilidade Geral")
         self.assertEqual(contab["questoes"],10)
         self.assertEqual(contab["acertos"],7)
         self.assertEqual(contab["questoes_historicas_excel"],10)
+        self.assertEqual(contab["horas"],1.0)
         with patch.object(curriculum_insights,"catalog_lessons",return_value=[]):
             curriculum=curriculum_insights.report(self.db)
         contab_topic=next(
@@ -118,6 +134,7 @@ class ExcelControlImportTests(unittest.TestCase):
         again = import_workbook(self.db, blob, confirm=True)
         self.assertTrue(again["already_imported"])
         self.assertEqual(again["inserted_question_attempts"],0)
+        self.assertEqual(again["inserted_sessions"],0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(len(read_priorities(self.db)["items"]), 2)
 
