@@ -108,6 +108,36 @@ class ExcelControlImportTests(unittest.TestCase):
         )
         self.assertTrue(any("sequência vertical" in warning for warning in report["warnings"]))
 
+
+    def test_real_sheet_family_extracts_225_lesson_rows(self):
+        counts = {
+            "Contab G.A.":33, "Contab. Custos":8, "An. Contab":5,
+            "Dir. Trib":23, "Ref Trib. 132-214":15, "Ref Trib. 227 - 2026":8,
+            "Leg. Trib. 1":10, "Leg. Trib. 2":4, "Audit. Contab.":16,
+            "Dir. Adm":15, "Dir. Const":18, "Dir. Civil":16, "Dir. Empr":13,
+            "Port":10, "Tec Info":13, "RLM":9, "Penal":9,
+        }
+        wb=Workbook()
+        first=True
+        for name,count in counts.items():
+            ws=wb.active if first else wb.create_sheet(name)
+            ws.title=name
+            first=False
+            ws["D4"]="Teoria";ws["B5"]="Aula";ws["C5"]="Assunto"
+            for n in range(count):
+                row=6+n
+                ws.cell(row,2).value=f"Aula {n:02d}"
+                ws.cell(row,3).value=f"Assunto {name} {n:02d}"
+                if n==0:ws.cell(row,4).value="OK"
+        wb.create_sheet("CICLO")
+        wb.create_sheet("PRIORIDADES")
+        buff=io.BytesIO();wb.save(buff)
+        payload=base64.b64encode(buff.getvalue()).decode("ascii")
+        report=inspect_workbook(payload)
+        self.assertEqual(report["lesson_count"],225)
+        self.assertEqual(report["completed_lessons"],17)
+        self.assertEqual(len(report["subject_summary"]),17)
+
     def test_requires_confirmation(self):
         with self.assertRaises(ValueError):
             import_workbook(self.db, self.workbook_b64())
