@@ -124,7 +124,7 @@ class WebServerTests(unittest.TestCase):
         self.assertEqual(code,200)
         self.assertEqual(len(priorities['items']),1)
         overview=self.call('/api/overview')[1]
-        contab=next(item for item in overview['subjects'] if item['disciplina']=='Contabilidade Geral')
+        contab=next(item for item in overview['ranking'] if item['disciplina']=='Contabilidade Geral')
         self.assertEqual(contab['questoes'],10)
         self.assertEqual(contab['questoes_historicas_excel'],10)
         self.assertEqual(contab['horas'],1.0)
