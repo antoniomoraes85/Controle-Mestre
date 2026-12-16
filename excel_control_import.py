@@ -272,7 +272,7 @@ def _time_catalog(ws, warnings):
             continue
         cycle_number = None
         if cycle_col is not None and cycle_col < len(row):
-            match = re.search(r"ciclo\\s*(\\d+)", norm(row[cycle_col]))
+            match = re.search(r"ciclo\s*(\d+)", norm(row[cycle_col]))
             if match and int(match.group(1)) in range(1, 11):
                 cycle_number = int(match.group(1))
         sessions.append({
