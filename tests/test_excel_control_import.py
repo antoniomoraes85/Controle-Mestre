@@ -94,6 +94,25 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(len(read_priorities(self.db)["items"]), 2)
 
+
+    def test_completed_marker_updates_existing_progress_without_reducing_it(self):
+        self.db.execute(
+            """INSERT INTO topics(subject,topic,lesson,progress,incidence,source)
+               VALUES(?,?,?,?,?,?)""",
+            ("Contabilidade Geral","Conceitos e objetivos","Aula 00",25,1,"manual"),
+        )
+        self.db.commit()
+        result=import_workbook(self.db,self.workbook_b64(),confirm=True)
+        self.assertEqual(result["inserted_lessons"],2)
+        self.assertEqual(result["updated_progress"],1)
+        row=self.db.execute(
+            """SELECT progress,source FROM topics
+               WHERE subject=? AND topic=? AND lesson=?""",
+            ("Contabilidade Geral","Conceitos e objetivos","Aula 00"),
+        ).fetchone()
+        self.assertEqual(row["progress"],100)
+        self.assertEqual(row["source"],"manual")
+
     def test_explicit_cycle_marks_are_respected(self):
         report = inspect_workbook(self.workbook_b64(explicit_cycle_marks=True))
         self.assertEqual(report["cycle_entries"], 1)
