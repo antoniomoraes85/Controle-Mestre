@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: controle-mestre-pessoal
+    runtime: python
+    plan: "0.5c-512mb"
+    region: ohio
+    branch: feat/prioridade-inteligente-catalogo-v088
+    buildCommand: pip install -r requirements-web.txt
+    startCommand: python web_server.py --host 0.0.0.0 --port $PORT --no-browser
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    disk:
+      name: controle-mestre-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: CONTROLE_MESTRE_DB
+        value: /var/data/controle_mestre.db
+      - key: CM_BACKUP_DIR
+        value: /var/data/backups
+      - key: CM_REQUIRE_AUTH
+        value: "1"
+      - key: CM_COOKIE_SECURE
+        value: "1"
+      - key: CM_TRUST_PROXY
+        value: "1"
+      - key: CM_SESSION_TTL_SECONDS
+        value: "604800"
+      - key: CM_AUTH_USERNAME
+        sync: false
+      - key: CM_AUTH_PASSWORD
+        sync: false

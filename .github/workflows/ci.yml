@@ -1,9 +1,7 @@
 name: CONTROLE MESTRE — Testes
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
 jobs:
   python:
     runs-on: ubuntu-latest
@@ -15,6 +13,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Instalar dependências do painel web e dos testes
+        run: python -m pip install -r requirements-web.txt
       - name: Validar núcleo e API local
         run: python -m unittest discover -s tests -v
       - uses: actions/setup-node@v4
@@ -29,3 +29,6 @@ jobs:
           node --check web/modules/adaptive.js
           node --check web/modules/fiscal.js
           node --check web/modules/anki_bridge.js
+          node --check web/modules/http.js
+          node --check web/login.js
+          node --check web/migration.js
