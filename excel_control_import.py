@@ -100,21 +100,21 @@ def _progress(value):
     if value is None or isinstance(value, str) and value.startswith("="):
         return 0.0
     if isinstance(value, bool):
-        return 1.0 if value else 0.0
+        return 100.0 if value else 0.0
     if isinstance(value, (int, float)):
         number = float(value)
         if 0 < number <= 1:
-            return number
+            return number * 100
         if 1 < number <= 100:
-            return number / 100
+            return number
         return 0.0
     label = norm(value)
     if label in {"ok", "x", "sim", "feito", "feita", "concluido", "concluida",
                  "finalizado", "finalizada", "estudado", "estudada"}:
-        return 1.0
+        return 100.0
     match = re.fullmatch(r"(\d+(?:[.,]\d+)?)\s*%", str(value).strip())
     if match:
-        return max(0.0, min(1.0, float(match.group(1).replace(",", ".")) / 100))
+        return max(0.0, min(100.0, float(match.group(1).replace(",", "."))))
     return 0.0
 
 
@@ -349,6 +349,8 @@ def inspect_workbook(blob_b64, filename="workbook"):
             warnings.append("Nenhuma aula foi extraída das abas de disciplinas.")
         if not cycles:
             warnings.append("Nenhuma alocação de ciclo foi identificada.")
+        else:
+            warnings.append("A planilha informa disciplina e duração, mas não a modalidade de estudo; as etapas importadas recebem Teoria como padrão e podem ser editadas depois.")
         if not priorities:
             warnings.append("Nenhuma prioridade manual foi identificada.")
 
@@ -357,7 +359,7 @@ def inspect_workbook(blob_b64, filename="workbook"):
             key = item["subject"]
             summary.setdefault(key, {"subject": key, "lessons": 0, "completed": 0})
             summary[key]["lessons"] += 1
-            summary[key]["completed"] += int(item["progress"] >= 1)
+            summary[key]["completed"] += int(item["progress"] >= 100)
 
         cycle_summary = {}
         for item in cycles:
@@ -381,7 +383,7 @@ def inspect_workbook(blob_b64, filename="workbook"):
             "subject_summary": sorted(summary.values(), key=lambda x: x["subject"]),
             "cycle_summary": [cycle_summary[key] for key in sorted(cycle_summary)],
             "lesson_count": len(subjects),
-            "completed_lessons": sum(item["progress"] >= 1 for item in subjects),
+            "completed_lessons": sum(item["progress"] >= 100 for item in subjects),
             "cycle_entries": len(cycles),
             "cycle_rounds": len(cycle_summary),
             "priority_count": len(priorities),
@@ -415,6 +417,7 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
         return {
             "already_imported": True,
             "inserted_lessons": 0,
+            "updated_progress": 0,
             "inserted_cycle_rows": 0,
             "inserted_priorities": 0,
             "report": report,
@@ -424,6 +427,7 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
 
     cycle_prepare(c)
     inserted_lessons = 0
+    updated_progress = 0
     inserted_cycles = 0
     inserted_priorities = 0
     now = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -438,6 +442,16 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
                 (item["subject"], item["topic"], item["lesson"], item["progress"]),
             )
             inserted_lessons += cur.rowcount
+            if not cur.rowcount and item["progress"] > 0:
+                changed = c.execute(
+                    """UPDATE topics
+                       SET progress=MAX(COALESCE(progress,0),?),
+                           source=CASE WHEN COALESCE(source,'')='' THEN 'excel-control-import' ELSE source END
+                       WHERE subject=? AND topic=? AND lesson=?
+                         AND COALESCE(progress,0) < ?""",
+                    (item["progress"], item["subject"], item["topic"], item["lesson"], item["progress"]),
+                )
+                updated_progress += changed.rowcount
 
         cycle_ids = {}
         for item in report["cycles"]:
@@ -494,6 +508,7 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
     return {
         "already_imported": False,
         "inserted_lessons": inserted_lessons,
+        "updated_progress": updated_progress,
         "inserted_cycle_rows": inserted_cycles,
         "inserted_priorities": inserted_priorities,
         "report": report,
