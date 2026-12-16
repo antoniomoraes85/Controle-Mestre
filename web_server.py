@@ -35,7 +35,7 @@ from adaptive import diagnose, preview_plan, apply_plan
 from smart_reinforcement import recommend as recommend_reinforcements
 from assessments import assessment_summary, insert_mock, insert_essay, delete_assessment
 from sources import status as sources_status, scan_pdfs, assign_material, register_bookmark, register_tec_bookmark, preview_csv, import_csv, set_external_root, path_for_material
-from excel_control_import import inspect_workbook as excel_inspect, import_workbook as excel_import
+from excel_control_import import (inspect_workbook as excel_inspect, import_workbook as excel_import, read_priorities as excel_priorities)
 from fiscal_path import status as fiscal_status, activate as fiscal_activate, preview_week as fiscal_preview_week, apply_week as fiscal_apply_week, complete_task as fiscal_complete_task
 from core import (ROOT, connect, all_rows, metric_data, subject_metrics,
                   get_days, save_day, generate_plan, add_session, add_questions,
@@ -137,6 +137,10 @@ class AppHandler(BaseHTTPRequestHandler):
         if route=='/api/sources':
             c=connect()
             try:return self._json(200,sources_status(c))
+            finally:c.close()
+        if route=='/api/excel/priorities':
+            c=connect()
+            try:return self._json(200,excel_priorities(c))
             finally:c.close()
         if route=='/api/study-time':
             c=connect()
@@ -302,9 +306,9 @@ class AppHandler(BaseHTTPRequestHandler):
         c=connect()
         try:
             if route=='/api/excel/preview':
-                return self._json(200,excel_inspect(args.get('workbook','')))
+                return self._json(200,excel_inspect(args.get('workbook',''),filename=args.get('filename','workbook')))
             if route=='/api/excel/import':
-                return self._json(200,excel_import(c,args.get('workbook',''),confirm=args.get('confirm') is True))
+                return self._json(200,excel_import(c,args.get('workbook',''),confirm=args.get('confirm') is True,filename=args.get('filename','Controle Excel')))
             if route=='/api/study-time/save':
                 return self._json(200,study_time_save(c,args))
             if route=='/api/study-guide/create':
