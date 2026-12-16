@@ -97,8 +97,8 @@ export function renderExcelControl(container){
         </details>
         ${p.warnings.length?`<div class="info-box" style="margin-top:12px"><b>Atenção</b><ul>${p.warnings.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
         <p>Na confirmação, aulas, status de conclusão, ciclos e prioridades serão adicionados.
-          Registros existentes não serão sobrescritos. O histórico de horas/questões não é migrado
-          automaticamente nesta operação.</p>
+          O progresso importado pode elevar o progresso de um assunto, mas nunca reduzi-lo.
+          Registros de horas/questões e fórmulas não são migrados automaticamente.</p>
         <div class="form-actions"><button class="btn ghost" id="excel-control-cancel">Cancelar</button>
           <button class="btn primary" id="excel-control-import">Confirmar importação</button></div>
       </div></div>`;
@@ -117,6 +117,7 @@ export function renderExcelControl(container){
           });
           out.innerHTML=`<div class="info-box"><b>${result.already_imported?'Esta planilha já havia sido importada.':'Importação concluída.'}</b><br>
             Aulas/assuntos novos: ${result.inserted_lessons}.<br>
+            Progressos existentes atualizados: ${result.updated_progress||0}.<br>
             Etapas de ciclo criadas: ${result.inserted_cycle_rows}.<br>
             Prioridades importadas: ${result.inserted_priorities}.</div>`;
           preview=null;
