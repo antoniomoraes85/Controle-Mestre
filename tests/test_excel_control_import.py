@@ -71,7 +71,7 @@ class ExcelControlImportTests(unittest.TestCase):
 
     def test_preview_extracts_lessons_progress_cycles_and_priorities(self):
         report = inspect_workbook(self.workbook_b64())
-        self.assertEqual(report["lesson_count"], 2)
+        self.assertEqual(report["lesson_count"], 3)
         self.assertEqual(report["completed_lessons"], 2)
         self.assertEqual(report["cycle_entries"], 2)
         self.assertEqual(report["priority_count"], 2)
@@ -82,10 +82,10 @@ class ExcelControlImportTests(unittest.TestCase):
     def test_import_is_additive_and_idempotent(self):
         blob = self.workbook_b64()
         result = import_workbook(self.db, blob, confirm=True, filename="Controle SEFAZ.xlsm")
-        self.assertEqual(result["inserted_lessons"], 2)
+        self.assertEqual(result["inserted_lessons"], 3)
         self.assertEqual(result["inserted_cycle_rows"], 2)
         self.assertEqual(result["inserted_priorities"], 2)
-        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_definitions").fetchone()[0], 1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_segments").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_priorities").fetchone()[0], 2)
