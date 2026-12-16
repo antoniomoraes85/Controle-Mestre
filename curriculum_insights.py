@@ -18,7 +18,7 @@ from priority_engine import score as priority_score
 def report(c):
     prepare_guide(c);prepare_sources(c)
     result={}
-    stats={'guide':0,'catalog':0,'topics':0,'pdfs':0}
+    stats={'guide':0,'catalog':0,'topics':0,'pdfs':0,'excel_question_attempts':0}
     importance=importance_read_details(c)
     approved=evidence_read_verified(c)
     weight_by_subject={k:float(w) for k,w,_ in DEFAULT_SUBJECTS}
@@ -57,7 +57,7 @@ def report(c):
         entry=result.setdefault(k,{'subject':subject,'topic':topic,
             'lesson':'','status':'Não iniciado','progress':0,
             'incidence_pct':None,'incidence_source':'',
-            'pdfs':[],'subtopics':[],'origins':[],'guide_id':None,'entry_id':None,'total_questions':0,'correct_questions':0})
+            'pdfs':[],'subtopics':[],'origins':[],'guide_id':None,'entry_id':None,'total_questions':0,'correct_questions':0,'excel_question_total':0,'excel_question_correct':0})
         if source not in entry['origins']:entry['origins'].append(source)
         if entry['incidence_pct'] is None:
             historical_row=documented_incidence(subject,topic)
@@ -141,6 +141,22 @@ def report(c):
         if e:
             e['total_questions']+=row['total']
             e['correct_questions']+=row['correct']
+    # Tentativas legadas da planilha não têm data; preservá-las no acumulado
+    # por assunto, mas nunca incluí-las em métricas diárias/semanais/mensais.
+    try:
+        excel_questions=all_rows(c,"""SELECT subject,topic,SUM(total) AS total,
+             SUM(correct) AS correct,COUNT(*) AS attempts
+             FROM excel_control_question_history GROUP BY subject,topic""")
+    except Exception:
+        excel_questions=[]
+    for row in excel_questions:
+        e=result.get((norm(row['subject']),norm(row['topic'])))
+        if e:
+            e['total_questions']+=row['total']
+            e['correct_questions']+=row['correct']
+            e['excel_question_total']+=row['total']
+            e['excel_question_correct']+=row['correct']
+            stats['excel_question_attempts']+=row['attempts']
     grouped=defaultdict(list)
     for row in result.values():
         k=(norm(row['subject']),norm(row['topic']))
@@ -186,6 +202,7 @@ def report(c):
         subjects.append({'subject':subject,'topics':items,'topic_count':len(items),
                          'progress_pct':round(completed,1),
                          'questions':total_questions,
+                         'excel_questions':sum(x['excel_question_total'] for x in items),
                          'question_rate':(correct_questions/total_questions if total_questions else None)})
     prioritized=sorted((x for x in result.values() if x['priority_suggestion'] is not None),
         key=lambda x:(-x['priority_suggestion'],x['subject'],x['topic']))
