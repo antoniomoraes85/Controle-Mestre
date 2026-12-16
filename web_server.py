@@ -293,7 +293,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             return self._json(415,{'error':'Envie JSON'})
         length=int(self.headers.get('Content-Length','0') or 0)
-        if not 0<length<=16*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 16 MB'})
+        if not 0<length<=17*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 17 MB'})
         if self.headers.get('Sec-Fetch-Site','same-origin') not in ('same-origin','none'):return self._json(403,{'error':'Acesso de outro site bloqueado'})
         try: args=json.loads(self.rfile.read(length).decode('utf-8'))
         except (ValueError,UnicodeDecodeError):return self._json(400,{'error':'JSON inválido'})
