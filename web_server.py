@@ -104,7 +104,7 @@ def overview(c, today=None):
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    server_version='ControleMestreLocal/0.6.2'
+    server_version='ControleMestre/0.8.9'
     def log_message(self, fmt, *args):
         # Do not log user payloads.
         pass
