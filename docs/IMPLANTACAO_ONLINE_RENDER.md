@@ -28,9 +28,9 @@ Dashboard, metas, cronômetro, planejamento semanal, ciclos, matérias, questõe
 
 ## Requisitos e custo estimado
 
-O Blueprint usa Render Web Service no plano Starter e um disco persistente de 1 GB. Pela tabela pública consultada em 16/12/2026:
+O Blueprint usa Render Web Service no plano 0.5c-512mb e um disco persistente de 1 GB. Pela tabela pública consultada em 16/12/2026:
 
-- Web Service Starter: US$ 7/mês.
+- Web Service 0.5c-512mb: US$ 7/mês.
 - Disco persistente: US$ 0,25 por GB/mês.
 - Base estimada: **US$ 7,25/mês**, sem incluir eventual excedente de tráfego, impostos ou variação cambial.
 
