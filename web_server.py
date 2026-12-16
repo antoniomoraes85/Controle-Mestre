@@ -35,6 +35,7 @@ from adaptive import diagnose, preview_plan, apply_plan
 from smart_reinforcement import recommend as recommend_reinforcements
 from assessments import assessment_summary, insert_mock, insert_essay, delete_assessment
 from sources import status as sources_status, scan_pdfs, assign_material, register_bookmark, register_tec_bookmark, preview_csv, import_csv, set_external_root, path_for_material
+from excel_control_import import inspect_workbook as excel_inspect, import_workbook as excel_import
 from fiscal_path import status as fiscal_status, activate as fiscal_activate, preview_week as fiscal_preview_week, apply_week as fiscal_apply_week, complete_task as fiscal_complete_task
 from core import (ROOT, connect, all_rows, metric_data, subject_metrics,
                   get_days, save_day, generate_plan, add_session, add_questions,
@@ -292,7 +293,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             return self._json(415,{'error':'Envie JSON'})
         length=int(self.headers.get('Content-Length','0') or 0)
-        if not 0<length<=65536:return self._json(413,{'error':'Requisição inválida'})
+        if not 0<length<=16*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 16 MB'})
         if self.headers.get('Sec-Fetch-Site','same-origin') not in ('same-origin','none'):return self._json(403,{'error':'Acesso de outro site bloqueado'})
         try: args=json.loads(self.rfile.read(length).decode('utf-8'))
         except (ValueError,UnicodeDecodeError):return self._json(400,{'error':'JSON inválido'})
@@ -300,6 +301,10 @@ class AppHandler(BaseHTTPRequestHandler):
         route=urlsplit(self.path).path
         c=connect()
         try:
+            if route=='/api/excel/preview':
+                return self._json(200,excel_inspect(args.get('workbook','')))
+            if route=='/api/excel/import':
+                return self._json(200,excel_import(c,args.get('workbook',''),confirm=args.get('confirm') is True))
             if route=='/api/study-time/save':
                 return self._json(200,study_time_save(c,args))
             if route=='/api/study-guide/create':
