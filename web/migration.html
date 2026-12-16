@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101114">
+<title>Migração de dados · CONTROLE MESTRE</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:#101114;color:#f3f5f8}
+*{box-sizing:border-box}body{margin:0;padding:22px;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#202b3b,#101114 62%)}
+main{max-width:760px;margin:24px auto;padding:24px;border:1px solid #394252;border-radius:18px;background:#171a20}
+h1{font-size:1.45rem;margin:0 0 10px}h2{font-size:1.05rem;margin:24px 0 8px}
+p,li{color:#b7c1ce;line-height:1.55}.warning{padding:13px 15px;border:1px solid #a77d2c;border-radius:10px;background:#3a2d16;color:#f6d994}
+a{color:#e7c36c}input{display:block;width:100%;padding:14px;margin:14px 0;border:1px solid #465164;border-radius:10px;background:#0f1217;color:#fff}
+button{padding:13px 16px;border:0;border-radius:9px;background:#d7ad43;color:#171717;font-weight:750;cursor:pointer}button:disabled{opacity:.5}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.muted{color:#8e9aaa;font-size:.85rem}
+#result{margin-top:18px;padding:15px;border:1px solid #394252;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden{display:none}.back{display:inline-block;margin-bottom:18px;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/">← Voltar ao CONTROLE MESTRE</a>
+<h1>Migração do banco de estudos</h1>
+<p>Use esta tela para transferir os registros da instalação local para a versão online. A transferência preserva o banco de origem; a restauração substitui os dados atualmente armazenados no destino.</p>
+<div class="warning"><strong>Atenção:</strong> faça a exportação no computador onde está o banco original. Não envie o arquivo de banco por e-mail ou link público. A transmissão para esta aplicação ocorre pela sessão autenticada e HTTPS.</div>
+<h2>1. Exportar na instalação antiga</h2>
+<p>Abra esta mesma página na instalação local e baixe uma cópia consistente do banco:</p>
+<div class="actions"><a href="/api/admin/database/export">Baixar backup do banco atual (.sqlite3)</a></div>
+<h2>2. Restaurar na instalação online</h2>
+<p>Abra esta página na aplicação online, selecione o backup baixado e confira a prévia antes de confirmar.</p>
+<input id="database-file" type="file" accept=".sqlite3,.sqlite,.db,application/vnd.sqlite3">
+<div class="actions"><button id="preview" disabled>Validar e mostrar prévia</button><button id="restore" disabled>Restaurar banco</button></div>
+<div id="result" class="hidden" role="status" aria-live="polite"></div>
+<p class="muted">Limite do arquivo: 40 MB. A aplicação cria um backup do banco online antes de substituí-lo. O arquivo enviado não é armazenado como upload permanente.</p>
+</main>
+<script type="module" src="/migration.js"></script>
+</body>
+</html>
