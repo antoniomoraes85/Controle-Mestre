@@ -33,9 +33,11 @@ class ExcelControlImportTests(unittest.TestCase):
         contab["D4"] = "Teoria"
         contab["B5"] = "Aula"
         contab["C5"] = "Assunto"
+        contab["G5"] = "CICLO 1"
         contab["B6"] = "Aula 00"
         contab["C6"] = "Conceitos e objetivos"
         contab["D6"] = "OK"
+        contab["G6"] = 7
         contab["B7"] = "Aula 01"
         contab["C7"] = "Patrimônio e equação"
 
@@ -44,9 +46,11 @@ class ExcelControlImportTests(unittest.TestCase):
         trib["E1"] = "Teoria"
         trib["C2"] = "Aula"
         trib["D2"] = "Assunto"
+        trib["H2"] = "CICLO 1"
         trib["C3"] = "Aula 00"
         trib["D3"] = "Conceito de tributo"
         trib["E3"] = "ok"
+        trib["H3"] = 8
 
         ciclo = wb.create_sheet("CICLO")
         ciclo.append(["", "", "", "tempo", "Disciplinas", "CICLO 1", "CICLO 2"])
@@ -75,6 +79,9 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(report["completed_lessons"], 2)
         self.assertEqual(report["cycle_entries"], 2)
         self.assertEqual(report["priority_count"], 2)
+        self.assertEqual(report["question_count"], 2)
+        self.assertEqual(report["question_total"], 20)
+        self.assertEqual(report["question_correct"], 15)
         self.assertEqual(report["subjects"][0]["subject"], "Contabilidade Geral")
         self.assertEqual(report["cycles"][0]["subject"], "Português")
         self.assertEqual(report["cycles"][1]["subject"], "Reforma Tributária — LC 227")
@@ -85,12 +92,16 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(result["inserted_lessons"], 3)
         self.assertEqual(result["inserted_cycle_rows"], 2)
         self.assertEqual(result["inserted_priorities"], 2)
+        self.assertEqual(result["inserted_question_attempts"], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_definitions").fetchone()[0], 1)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM study_cycle_segments").fetchone()[0], 2)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_priorities").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM excel_control_question_history").fetchone()[0], 2)
+        self.assertEqual(self.db.execute("SELECT SUM(total),SUM(correct) FROM excel_control_question_history").fetchone()[0:2], (20,15))
         again = import_workbook(self.db, blob, confirm=True)
         self.assertTrue(again["already_imported"])
+        self.assertEqual(again["inserted_question_attempts"],0)
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM topics").fetchone()[0], 3)
         self.assertEqual(len(read_priorities(self.db)["items"]), 2)
 
