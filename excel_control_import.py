@@ -421,6 +421,8 @@ def inspect_workbook(blob_b64, filename="workbook"):
     subjects = []
     cycles = []
     priorities = []
+    sessions = []
+    session_skipped = 0
     warnings = []
     try:
         for sheet in wb.sheetnames:
@@ -440,6 +442,9 @@ def inspect_workbook(blob_b64, filename="workbook"):
             priorities = _priority_catalog(wb["PRIORIDADES"])
         else:
             warnings.append("A aba PRIORIDADES não foi encontrada.")
+
+        if "Registro_Tempos" in wb.sheetnames:
+            sessions, session_skipped = _time_catalog(wb["Registro_Tempos"], warnings)
 
         if not subjects:
             warnings.append("Nenhuma aula foi extraída das abas de disciplinas.")
@@ -463,6 +468,13 @@ def inspect_workbook(blob_b64, filename="workbook"):
             cycle_summary.setdefault(key, {"round": key, "entries": 0, "hours": 0.0})
             cycle_summary[key]["entries"] += 1
             cycle_summary[key]["hours"] += item["hours"]
+
+        session_summary = {}
+        for item in sessions:
+            key = item["subject"]
+            session_summary.setdefault(key, {"subject": key, "sessions": 0, "minutes": 0})
+            session_summary[key]["sessions"] += 1
+            session_summary[key]["minutes"] += item["minutes"]
 
         question_attempts = []
         question_summary = {}
@@ -490,9 +502,7 @@ def inspect_workbook(blob_b64, filename="workbook"):
 
         if question_attempts:
             warnings.append("As notas registradas nas colunas CICLO são importadas como lotes históricos de 10 questões por assunto, sem data. Entram no rendimento acumulado por assunto, mas não nas métricas diárias, semanais ou mensais.")
-        if "Registro_Tempos" in wb.sheetnames:
-            warnings.append("O histórico Registro_Tempos não foi importado automaticamente: contém registros pausados/zerados e entradas muito curtas que exigem conferência para não inflar horas.")
-        warnings.append("Totais e rendimentos calculados por fórmulas no Excel não são importados como fatos. O CONTROLE MESTRE recalculará os indicadores a partir dos novos registros.")
+        warnings.append("Totais e rendimentos calculados por fórmulas no Excel não são importados como fatos. O CONTROLE MESTRE recalculará os indicadores a partir dos registros brutos importados.")
 
         safe_filename = str(filename or "workbook").replace("\\", "/").split("/")[-1][:180]
         return {
@@ -508,6 +518,11 @@ def inspect_workbook(blob_b64, filename="workbook"):
             "question_total": len(question_attempts) * 10,
             "question_correct": sum(item["correct"] for item in question_attempts),
             "question_rate": (sum(item["correct"] for item in question_attempts) / (len(question_attempts) * 10) if question_attempts else None),
+            "sessions": sessions,
+            "session_summary": sorted(session_summary.values(), key=lambda x: x["subject"]),
+            "session_count": len(sessions),
+            "session_minutes": sum(item["minutes"] for item in sessions),
+            "session_skipped": session_skipped,
             "subject_summary": sorted(summary.values(), key=lambda x: x["subject"]),
             "cycle_summary": [cycle_summary[key] for key in sorted(cycle_summary)],
             "lesson_count": len(subjects),
