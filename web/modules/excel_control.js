@@ -81,6 +81,7 @@ export function renderExcelControl(container){
           <article class="metric"><label>Etapas de ciclo</label><div class="num">${p.cycle_entries}</div></article>
           <article class="metric"><label>Prioridades</label><div class="num">${p.priority_count}</div></article>
           <article class="metric"><label>Questões históricas</label><div class="num">${p.question_total}</div></article>
+          <article class="metric"><label>Horas históricas válidas</label><div class="num">${(p.session_minutes/60).toLocaleString("pt-BR",{maximumFractionDigits:1})} h</div></article>
         </div>
         <p><b>Arquivo:</b> ${esc(p.filename)}</p>
         <p><b>Abas:</b> ${p.sheets.map(esc).join(' · ')}</p>
@@ -91,6 +92,11 @@ export function renderExcelControl(container){
         <details><summary>Etapas de ciclo reconhecidas</summary>
           <div class="table-wrap"><table class="act-table"><thead><tr><th>Ciclo</th><th>Etapas</th><th>Horas previstas</th></tr></thead>
           <tbody>${p.cycle_summary.map(x=>`<tr><td>${x.round}</td><td>${x.entries}</td><td>${Number(x.hours).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td></tr>`).join('')}</tbody></table></div>
+        </details>
+        <details><summary>Tempos históricos por disciplina</summary>
+          <div class="table-wrap"><table class="act-table"><thead><tr><th>Disciplina</th><th>Sessões</th><th>Tempo</th></tr></thead>
+          <tbody>${p.session_summary.map(x=>`<tr><td>${esc(x.subject)}</td><td>${x.sessions}</td><td>${(x.minutes/60).toLocaleString('pt-BR',{maximumFractionDigits:1})} h</td></tr>`).join('')}</tbody></table></div>
+          <p class="subtitle">${p.session_skipped} linha(s) excluída(s): zeradas, com menos de 5 minutos ou sem dados válidos.</p>
         </details>
         <details><summary>Questões históricas por disciplina (sem data)</summary>
           <div class="table-wrap"><table class="act-table"><thead><tr><th>Disciplina</th><th>Lotes</th><th>Questões</th><th>Acertos</th><th>Rendimento</th></tr></thead>
@@ -128,7 +134,8 @@ export function renderExcelControl(container){
             Progressos existentes atualizados: ${result.updated_progress||0}.<br>
             Etapas de ciclo criadas: ${result.inserted_cycle_rows}.<br>
             Prioridades importadas: ${result.inserted_priorities}.<br>
-            Lotes de questões históricas importados: ${result.inserted_question_attempts||0} (${result.question_total||0} questões).</div>`;
+            Lotes de questões históricas importados: ${result.inserted_question_attempts||0} (${result.question_total||0} questões).<br>
+            Sessões históricas importadas: ${result.inserted_sessions||0} (${((result.inserted_session_minutes||0)/60).toLocaleString('pt-BR',{maximumFractionDigits:1})} h).</div>`;
           preview=null;
           const data=await api('excel/priorities');
           saved.innerHTML=`<section class="panel"><div class="panel-head"><h3>Prioridades estratégicas importadas</h3>
