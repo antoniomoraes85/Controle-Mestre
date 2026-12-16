@@ -72,6 +72,7 @@ def inspect_workbook(blob_b64):
                 else:warnings.append(f'{sheet}: cabeçalho de aulas/assuntos não reconhecido.')
         if 'CICLO' in wb.sheetnames:
             ws=wb['CICLO']
+            sequence=[]
             for row in ws.iter_rows(min_row=3,max_row=48,values_only=True):
                 # D = duração em horas; E = disciplina; F:O = rodadas 1:10.
                 if len(row)<5 or not row[4]:continue
@@ -79,11 +80,15 @@ def inspect_workbook(blob_b64):
                 try: hours=float(row[3] or 0)
                 except (TypeError,ValueError):hours=0
                 if hours<=0:continue
+                sequence.append({'round':1,'subject':subject,'hours':hours})
                 for idx in range(10):
                     col=5+idx
                     value=row[col] if col<len(row) else None
                     if value is None or value=='' or value==0:continue
                     cycles.append({'round':idx+1,'subject':subject,'hours':hours})
+            # Planilhas antigas registravam a sequência no próprio eixo vertical
+            # e deixavam F:O vazias. Nesse caso, importar a sequência como ciclo 1.
+            if not cycles:cycles=sequence
         if not subjects:warnings.append('Nenhuma aula foi extraída das abas de disciplinas.')
         if not cycles:warnings.append('Nenhuma alocação de ciclo foi identificada.')
         return {'filename':'workbook','sha256':hashlib.sha256(raw).hexdigest(),
