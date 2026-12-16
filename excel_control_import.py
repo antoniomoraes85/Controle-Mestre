@@ -10,7 +10,7 @@ import hashlib
 import io
 import math
 import re
-from datetime import datetime, timedelta, time
+from datetime import date, datetime, timedelta, time
 
 from openpyxl import load_workbook
 
@@ -206,6 +206,88 @@ def _sheet_catalog(ws, subject):
         })
         started = True
     return found
+
+
+def _parse_datetime(value):
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime.combine(value, time.min)
+    if isinstance(value, str):
+        raw = value.strip()
+        for parser in (datetime.fromisoformat,):
+            try:
+                return parser(raw)
+            except ValueError:
+                pass
+        for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%Y-%m-%d %H:%M:%S"):
+            try:
+                return datetime.strptime(raw, fmt)
+            except ValueError:
+                pass
+    return None
+
+
+def _duration_seconds(value):
+    if isinstance(value, timedelta):
+        return value.total_seconds()
+    if isinstance(value, time):
+        return value.hour * 3600 + value.minute * 60 + value.second
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        return float(value) * 86400 if 0 <= value < 1 else float(value)
+    return 0.0
+
+
+def _time_catalog(ws, warnings):
+    rows = list(ws.iter_rows(values_only=True))
+    header_index = None
+    columns = {}
+    for index, row in enumerate(rows[:20]):
+        cells = [norm(value) for value in row]
+        required = ("inicio", "fim", "disciplina", "tempo da sessao", "situacao")
+        if all(name in cells for name in required):
+            header_index = index
+            columns = {name: cells.index(name) for name in required}
+            cycle_col = next((j for j, value in enumerate(cells) if value == "ciclo"), None)
+            break
+    if header_index is None:
+        warnings.append("A aba Registro_Tempos existe, mas seus cabeçalhos não foram reconhecidos.")
+        return [], 0
+
+    sessions = []
+    skipped = 0
+    for row_index, row in enumerate(rows[header_index + 1:], start=header_index + 2):
+        start_value = row[columns["inicio"]] if columns["inicio"] < len(row) else None
+        duration_value = row[columns["tempo da sessao"]] if columns["tempo da sessao"] < len(row) else None
+        status_value = row[columns["situacao"]] if columns["situacao"] < len(row) else None
+        if start_value is None and duration_value is None and status_value is None:
+            continue
+        start = _parse_datetime(start_value)
+        seconds = _duration_seconds(duration_value)
+        status = norm(status_value)
+        raw_subject = row[columns["disciplina"]] if columns["disciplina"] < len(row) else None
+        subject = _canonical_cycle_subject(raw_subject)
+        if not start or seconds < 300 or status not in {"pausado", "encerrado"} or not subject:
+            skipped += 1
+            continue
+        cycle_number = None
+        if cycle_col is not None and cycle_col < len(row):
+            match = re.search(r"ciclo\\s*(\\d+)", norm(row[cycle_col]))
+            if match and int(match.group(1)) in range(1, 11):
+                cycle_number = int(match.group(1))
+        sessions.append({
+            "day": start.date().isoformat(),
+            "started_at": start.isoformat(timespec="seconds"),
+            "subject": subject,
+            "minutes": max(1, int(round(seconds / 60))),
+            "cycle": cycle_number,
+            "status": str(status_value).strip().upper(),
+            "source_row": row_index,
+            "duration_seconds": seconds,
+        })
+    if sessions or skipped:
+        warnings.append("Registro_Tempos: importam-se apenas sessões PAUSADO/ENCERRADO com pelo menos 5 minutos. Linhas zeradas, curtas ou sem data/disciplina são excluídas. Como o Excel não registra método nem tipo de dia, ambos ficam 'Não informado'.")
+    return sessions, skipped
 
 
 def _priority_subject(section_title):
