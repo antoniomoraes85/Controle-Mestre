@@ -1,6 +1,4 @@
-"""CONTROLE MESTRE v0.5 — interface web local sobre o banco SQLite existente.
-Sem serviços externos. Escuta somente 127.0.0.1; não é adequado para hospedagem pública.
-"""
+"""CONTROLE MESTRE — servidor web local ou hospedado com autenticação privada."""
 from __future__ import annotations
 import json
 import webbrowser
@@ -8,10 +6,14 @@ import mimetypes
 import os
 import re
 import threading
+import tempfile
 from datetime import date, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
+import web_auth
+import core
+from database_transfer import inspect_database as inspect_db_backup, restore_database as restore_db_backup
 
 from anki_bridge import local_status as anki_status, detect as anki_detect, collect_snapshot as anki_collect, save_snapshot as anki_save
 from study_guide import read as study_read, create as study_create, import_rows as study_import, save_entry as study_save_entry, progress as study_progress
@@ -35,6 +37,7 @@ from adaptive import diagnose, preview_plan, apply_plan
 from smart_reinforcement import recommend as recommend_reinforcements
 from assessments import assessment_summary, insert_mock, insert_essay, delete_assessment
 from sources import status as sources_status, scan_pdfs, assign_material, register_bookmark, register_tec_bookmark, preview_csv, import_csv, set_external_root, path_for_material
+from excel_control_import import (inspect_workbook as excel_inspect, import_workbook as excel_import, read_priorities as excel_priorities)
 from fiscal_path import status as fiscal_status, activate as fiscal_activate, preview_week as fiscal_preview_week, apply_week as fiscal_apply_week, complete_task as fiscal_complete_task
 from core import (ROOT, connect, all_rows, metric_data, subject_metrics,
                   get_days, save_day, generate_plan, add_session, add_questions,
@@ -101,12 +104,19 @@ def overview(c, today=None):
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    server_version='ControleMestreLocal/0.6.2'
+    server_version='ControleMestre/0.8.9'
     def log_message(self, fmt, *args):
         # Do not log user payloads.
         pass
 
-    def _reply(self, status, content, content_type='application/json; charset=utf-8'):
+    def _request_scheme(self):
+        if os.environ.get('CM_TRUST_PROXY') == '1':
+            forwarded=self.headers.get('X-Forwarded-Proto','').split(',')[0].strip().lower()
+            if forwarded in ('http','https'):
+                return forwarded
+        return 'http'
+
+    def _reply(self, status, content, content_type='application/json; charset=utf-8', extra_headers=None):
         self.send_response(status)
         self.send_header('Content-Type',content_type)
         self.send_header('Content-Length',str(len(content)))
@@ -114,21 +124,85 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Frame-Options','DENY')
         self.send_header('Cache-Control','no-store')
+        if self._request_scheme() == 'https':
+            self.send_header('Strict-Transport-Security','max-age=31536000; includeSubDomains')
         if content_type.startswith('text/html'):
             self.send_header('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+        for key,value in (extra_headers or []):
+            self.send_header(key,value)
         self.end_headers()
         self.wfile.write(content)
 
-    def _json(self, status, obj):
-        return self._reply(status, json.dumps(obj,ensure_ascii=False,default=str).encode('utf-8'))
+    def _json(self, status, obj, extra_headers=None):
+        return self._reply(status, json.dumps(obj,ensure_ascii=False,default=str).encode('utf-8'),
+                           extra_headers=extra_headers)
+
+    def _redirect(self, location):
+        self.send_response(303)
+        self.send_header('Location',location)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Length','0')
+        self.end_headers()
 
     def _allowed_host(self):
         h=self.headers.get('Host','').split(':')[0].lower()
-        return h in ('127.0.0.1','localhost')
+        allowed={'127.0.0.1','localhost'}
+        allowed.update(x.strip().lower() for x in os.environ.get('CM_ALLOWED_HOSTS','').split(',') if x.strip())
+        render_host=os.environ.get('RENDER_EXTERNAL_HOSTNAME','').strip().lower()
+        if render_host:allowed.add(render_host)
+        render_url=os.environ.get('RENDER_EXTERNAL_URL','').strip()
+        if render_url:
+            parsed=urlsplit(render_url)
+            if parsed.hostname:allowed.add(parsed.hostname.lower())
+        return h in allowed
+
+    def _session(self):
+        return web_auth.get_session(self.headers.get('Cookie',''))
 
     def do_GET(self):
-        if not self._allowed_host():return self._json(403,{'error':'Host não permitido'})
         route=urlsplit(self.path).path
+        # Endpoint mínimo e sem dados pessoais para os health checks do provedor.
+        if route=='/api/health':
+            mode='hosted-auth' if web_auth.enabled() else 'private-local'
+            return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.9','mode':mode,'multiuser':False})
+        if not self._allowed_host():return self._json(403,{'error':'Host não permitido'})
+        if route in ('/login','/login.html'):
+            if not web_auth.enabled():return self._redirect('/')
+            login_file=WEB/'login.html'
+            if not login_file.is_file():return self._json(503,{'error':'Página de login ausente'})
+            return self._reply(200,login_file.read_bytes(),'text/html; charset=utf-8')
+        if route=='/login.js':
+            login_js=WEB/'login.js'
+            if not login_js.is_file():return self._json(404,{'error':'Arquivo não encontrado'})
+            return self._reply(200,login_js.read_bytes(),'text/javascript; charset=utf-8')
+        if web_auth.enabled() and route=='/migration' and not self._session():
+            return self._redirect('/login')
+        if web_auth.enabled() and route=='/api/admin/database/export' and not self._session():
+            return self._json(401,{'error':'Sessão expirada. Entre novamente.'})
+        if route=='/migration':
+            migration_file=WEB/'migration.html'
+            if not migration_file.is_file():return self._json(503,{'error':'Página de migração ausente'})
+            return self._reply(200,migration_file.read_bytes(),'text/html; charset=utf-8')
+        if route=='/migration.js':
+            migration_js=WEB/'migration.js'
+            if not migration_js.is_file():return self._json(404,{'error':'Arquivo não encontrado'})
+            return self._reply(200,migration_js.read_bytes(),'text/javascript; charset=utf-8')
+        if route=='/api/admin/database/export':
+            with tempfile.TemporaryDirectory(prefix='cm-export-') as temp_dir:
+                from backup_manager import make_backup
+                backup=make_backup(core.DB_PATH,Path(temp_dir),force=True)
+                if not backup:return self._json(404,{'error':'Banco local ainda não existe.'})
+                payload=backup.read_bytes()
+            headers=[('Content-Disposition','attachment; filename="controle-mestre-backup.sqlite3"')]
+            return self._reply(200,payload,'application/vnd.sqlite3',extra_headers=headers)
+        if route=='/api/auth/me':
+            session=self._session()
+            if web_auth.enabled() and not session:return self._json(401,{'error':'Autenticação necessária'})
+            return self._json(200,{'authenticated':True,'required':web_auth.enabled()})
+        if web_auth.enabled() and route.startswith('/api/') and not self._session():
+            return self._json(401,{'error':'Sessão expirada. Entre novamente.'})
+        if web_auth.enabled() and route in ('/','/index.html') and not self._session():
+            return self._redirect('/login')
         if route=='/api/overview':
             with_db=connect()
             try: return self._json(200,overview(with_db))
@@ -136,6 +210,10 @@ class AppHandler(BaseHTTPRequestHandler):
         if route=='/api/sources':
             c=connect()
             try:return self._json(200,sources_status(c))
+            finally:c.close()
+        if route=='/api/excel/priorities':
+            c=connect()
+            try:return self._json(200,excel_priorities(c))
             finally:c.close()
         if route=='/api/study-time':
             c=connect()
@@ -199,7 +277,6 @@ class AppHandler(BaseHTTPRequestHandler):
                 return
             except ValueError as exc:return self._json(404,{'error':str(exc)})
             finally:c.close()
-        if route=='/api/health':return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.7','mode':'private-local','multiuser':False})
         # --- Rastreamento de erros ---
         if route=='/api/assessment/insights':
             c=connect()
@@ -285,21 +362,57 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if not self._allowed_host():return self._json(403,{'error':'Host não permitido'})
-        # Require same-origin browser requests (and reject cross-site non-browser posts).
+        route=urlsplit(self.path).path
         origin=self.headers.get('Origin','')
         host=self.headers.get('Host','')
-        if origin and origin not in (f'http://{host}',):return self._json(403,{'error':'Origem não permitida'})
+        expected_origin=f'{self._request_scheme()}://{host}'
+        if origin and origin.rstrip('/') != expected_origin:return self._json(403,{'error':'Origem não permitida'})
         if self.headers.get('Content-Type','').split(';')[0].strip()!='application/json':
             return self._json(415,{'error':'Envie JSON'})
         length=int(self.headers.get('Content-Length','0') or 0)
-        if not 0<length<=65536:return self._json(413,{'error':'Requisição inválida'})
+        if not 0<length<=56*1024*1024:return self._json(413,{'error':'Requisição inválida ou superior a 56 MB'})
         if self.headers.get('Sec-Fetch-Site','same-origin') not in ('same-origin','none'):return self._json(403,{'error':'Acesso de outro site bloqueado'})
         try: args=json.loads(self.rfile.read(length).decode('utf-8'))
         except (ValueError,UnicodeDecodeError):return self._json(400,{'error':'JSON inválido'})
         if not isinstance(args,dict):return self._json(400,{'error':'Objeto JSON obrigatório'})
-        route=urlsplit(self.path).path
+
+        if route=='/api/auth/login':
+            if not web_auth.enabled():return self._json(404,{'error':'Login não habilitado neste ambiente'})
+            ip=self.client_address[0]
+            if not web_auth.login_allowed(ip):return self._json(429,{'error':'Muitas tentativas. Aguarde 15 minutos.'})
+            if not web_auth.credentials_valid(args.get('username',''),args.get('password','')):
+                web_auth.record_failed_login(ip)
+                return self._json(401,{'error':'Usuário ou senha incorretos.'})
+            web_auth.clear_failed_logins(ip)
+            token,csrf,ttl=web_auth.create_session()
+            headers=[('Set-Cookie',value) for value in web_auth.cookie_headers(token,csrf,ttl)]
+            return self._json(200,{'ok':True},extra_headers=headers)
+
+        if web_auth.enabled():
+            session=self._session()
+            if not session:return self._json(401,{'error':'Sessão expirada. Entre novamente.'})
+            if not web_auth.csrf_valid(session,self.headers.get('X-CM-CSRF',''),self.headers.get('Cookie','')):
+                return self._json(403,{'error':'Verificação de segurança falhou. Atualize a página e tente novamente.'})
+            if route=='/api/auth/logout':
+                headers=[('Set-Cookie',value) for value in web_auth.clear_session(self.headers.get('Cookie',''))]
+                return self._json(200,{'ok':True},extra_headers=headers)
         c=connect()
         try:
+            if route=='/api/admin/database/restore/preview':
+                return self._json(200,inspect_db_backup(args.get('database','')))
+            if route=='/api/admin/database/restore':
+                if args.get('confirm') is not True:
+                    raise ValueError('Confirme explicitamente a substituição do banco.')
+                from backup_manager import make_backup
+                backup_dir=Path(os.environ.get('CM_BACKUP_DIR') or (core.DB_PATH.parent/'backups'))
+                previous=make_backup(core.DB_PATH,backup_dir,force=True)
+                report=restore_db_backup(c,args.get('database',''),confirm=True)
+                return self._json(200,{'ok':True,'report':report,
+                    'previous_backup':previous.name if previous else None})
+            if route=='/api/excel/preview':
+                return self._json(200,excel_inspect(args.get('workbook',''),filename=args.get('filename','workbook')))
+            if route=='/api/excel/import':
+                return self._json(200,excel_import(c,args.get('workbook',''),confirm=args.get('confirm') is True,filename=args.get('filename','Controle Excel')))
             if route=='/api/study-time/save':
                 return self._json(200,study_time_save(c,args))
             if route=='/api/study-guide/create':
@@ -515,12 +628,20 @@ class AppHandler(BaseHTTPRequestHandler):
         finally:c.close()
 
 
-def serve(host='127.0.0.1',port=8771):
+def serve(host='127.0.0.1',port=8771,open_browser=True):
+    web_auth.validate_config()
     db=connect();db.close()
+    backup_dir=os.environ.get('CM_BACKUP_DIR','').strip()
+    if backup_dir:
+        from backup_manager import make_backup
+        backup=make_backup(core.DB_PATH,Path(backup_dir))
+        if backup:print(f'Backup de segurança: {backup.name}',flush=True)
     srv=ThreadingHTTPServer((host,port),AppHandler)
+    srv.daemon_threads=True
     url=f'http://{host}:{port}'
-    print(f'CONTROLE MESTRE — Painel premium local: {url}')
-    threading.Timer(0.8,lambda: webbrowser.open(url)).start()
+    print(f'CONTROLE MESTRE — servidor ativo em {url}',flush=True)
+    if open_browser and host in ('127.0.0.1','localhost'):
+        threading.Timer(0.8,lambda: webbrowser.open(url)).start()
     try:srv.serve_forever()
     except KeyboardInterrupt:pass
     finally:srv.server_close()
@@ -528,7 +649,9 @@ def serve(host='127.0.0.1',port=8771):
 if __name__=='__main__':
     import argparse
     parser=argparse.ArgumentParser()
+    parser.add_argument('--host',default='127.0.0.1')
     parser.add_argument('--port',type=int,default=8771)
+    parser.add_argument('--no-browser',action='store_true')
     opts=parser.parse_args()
     if not 1024<=opts.port<=65535:parser.error('Porta deve estar entre 1024 e 65535')
-    serve(port=opts.port)
+    serve(host=opts.host,port=opts.port,open_browser=not opts.no_browser)

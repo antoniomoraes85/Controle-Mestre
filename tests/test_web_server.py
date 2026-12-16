@@ -1,10 +1,14 @@
 """Testes HTTP do painel local, com SQLite isolado do banco pessoal."""
+import base64
+import io
 import json
 import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
+from openpyxl import Workbook
 from http.server import ThreadingHTTPServer
 from urllib.error import HTTPError
 from urllib.request import Request,urlopen
@@ -79,7 +83,55 @@ class WebServerTests(unittest.TestCase):
         with urlopen(req,timeout=5) as r:
             self.assertEqual(r.status,200)
             self.assertIn(b'assessmentsView',r.read())
+        with urlopen(self.base+'/modules/excel_control.js',timeout=5) as r:
+            self.assertEqual(r.status,200)
+            self.assertIn(b'renderExcelControl',r.read())
         self.assertEqual(self.call('/modules/..%2Fcore.py')[0],404)
+
+    def test_excel_control_import_routes_and_persisted_priorities(self):
+        wb=Workbook()
+        ws=wb.active;ws.title='Contab G.A.'
+        ws['D4']='Teoria';ws['B5']='Aula';ws['C5']='Assunto';ws['G5']='CICLO 1'
+        ws['B6']='Aula 00';ws['C6']='Conceitos contábeis';ws['D6']='OK';ws['G6']=8
+        cycle=wb.create_sheet('CICLO')
+        cycle.append(['','','','tempo','Disciplinas','CICLO 1'])
+        cycle.append(['','','',2,'Contabilidade Geral',None])
+        priority=wb.create_sheet('PRIORIDADES')
+        priority.append(['','','1º — CONTABILIDADE GERAL E AVANÇADA'])
+        priority.append(['','','Ranking','Aula/PDF','Prioridade'])
+        priority.append(['','',1,'Aula 02 — Partidas dobradas','ESSENCIAL'])
+        times=wb.create_sheet('Registro_Tempos')
+        times.append(['Inicio','Fim','Disciplina','Ciclo','Tempo da sessao','Celula','Situacao'])
+        times.append([datetime(2026,11,4,8,0),datetime(2026,11,4,9,0),'Contabilidade Geral','CICLO 1',timedelta(minutes=60),'G6','ENCERRADO'])
+        buff=io.BytesIO();wb.save(buff)
+        payload=base64.b64encode(buff.getvalue()).decode('ascii')
+        args={'workbook':payload,'filename':'Controle SEFAZ.xlsm'}
+        code,preview=self.call('/api/excel/preview',args)
+        self.assertEqual(code,200)
+        self.assertEqual(preview['lesson_count'],1)
+        self.assertEqual(preview['completed_lessons'],1)
+        self.assertEqual(preview['question_total'],10)
+        self.assertEqual(preview['question_correct'],8)
+        self.assertEqual(preview['session_count'],1)
+        self.assertEqual(preview['session_minutes'],60)
+        code,result=self.call('/api/excel/import',dict(args,confirm=True))
+        self.assertEqual(code,200)
+        self.assertEqual(result['inserted_lessons'],1)
+        self.assertEqual(result['inserted_priorities'],1)
+        self.assertEqual(result['inserted_question_attempts'],1)
+        self.assertEqual(result['inserted_sessions'],1)
+        code,priorities=self.call('/api/excel/priorities')
+        self.assertEqual(code,200)
+        self.assertEqual(len(priorities['items']),1)
+        overview=self.call('/api/overview')[1]
+        contab=next(item for item in overview['ranking'] if item['disciplina']=='Contabilidade Geral')
+        self.assertEqual(contab['questoes'],10)
+        self.assertEqual(contab['questoes_historicas_excel'],10)
+        self.assertEqual(contab['horas'],1.0)
+        code,again=self.call('/api/excel/import',dict(args,confirm=True))
+        self.assertEqual(code,200)
+        self.assertTrue(again['already_imported'])
+
     def test_assessment_api_and_rate_isolated(self):
         payload={'day':'2026-11-05','title':'Simulado local','total':30,
                  'correct':21,'wrong':7,'blank':2,'guesses':5}
@@ -194,7 +246,7 @@ class WebServerTests(unittest.TestCase):
             self.assertEqual(self.call('/api/tec/import',{'file_name':'resultados.csv'})[0],400)
             self.assertEqual(self.call('/api/tec/import',{'file_name':'resultados.csv','confirm':True})[1]['inserted'],1)
             self.assertEqual(self.call('/api/tec/import',{'file_name':'resultados.csv','confirm':True})[1]['inserted'],0)
-            self.assertIn(self.call('/api/health')[1]['version'], ('0.6.2', '0.7.0', '0.8.1', '0.8.2', '0.8.3', '0.8.4', '0.8.5', '0.8.6', '0.8.7'))
+            self.assertIn(self.call('/api/health')[1]['version'], ('0.6.2', '0.7.0', '0.8.1', '0.8.2', '0.8.3', '0.8.4', '0.8.5', '0.8.6', '0.8.7', '0.8.8', '0.8.9'))
 
     def test_no_path_traversal(self):
         self.assertEqual(self.call('/some/../secrets')[0],404)
