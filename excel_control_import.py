@@ -165,7 +165,7 @@ def _sheet_catalog(ws, subject):
 
     cycle_cols = []
     for col, value in enumerate(rows[header_index]):
-        match = re.fullmatch(r"ciclo\\s*(\\d+)", norm(value))
+        match = re.fullmatch(r"ciclo\s*(\d+)", norm(value))
         if match:
             cycle_cols.append((col, int(match.group(1))))
 
