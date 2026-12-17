@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: "0.5c-512mb"
     region: ohio
-    branch: feat/prioridade-inteligente-catalogo-v088
+    branch: fix/desktop-sefaz-v0810
     buildCommand: pip install -r requirements-web.txt
     startCommand: python web_server.py --host 0.0.0.0 --port $PORT --no-browser
     healthCheckPath: /api/health
