@@ -1,12 +1,12 @@
 {
   "produto": "CONTROLE MESTRE",
-  "versao": "0.8.10",
-  "revisao": "fd1c8ce845bab5b93435ddf8ced62d69da45029c",
-  "branch_origem": "fix/desktop-sefaz-v0810",
-  "data_publicacao": "2026-12-16",
+  "versao": "0.8.11",
+  "revisao": "007ce2c2a2e8e8b9f926b506f5717dc3665ac3c3",
+  "branch_origem": "feat/afre-rs-diario",
+  "data_publicacao": "2026-12-17",
   "status": "consolidada",
-  "descricao": "Painel local com importação Excel, histórico e planejamento separados. Validação no Windows pendente.",
-  "archive_url": "https://api.github.com/repos/antoniomoraes85/Controle-Mestre/zipball/fd1c8ce845bab5b93435ddf8ced62d69da45029c",
+  "descricao": "Preparação por conteúdo, revisões e acesso móvel privado opcional.",
+  "archive_url": "https://api.github.com/repos/antoniomoraes85/Controle-Mestre/zipball/007ce2c2a2e8e8b9f926b506f5717dc3665ac3c3",
   "arquivos_obrigatorios": [
     "launch.py",
     "core.py",
@@ -49,6 +49,10 @@
     "web_auth.py",
     "database_transfer.py",
     "requirements-web.txt",
+    "afre.py",
+    "mobile.py",
+    "web/modules/afre.js",
+    "ACESSO_CELULAR.bat",
     "atualizador.py"
   ]
 }

@@ -28,8 +28,8 @@ import uuid
 import zipfile
 
 REPO = "antoniomoraes85/Controle-Mestre"
-REVISION = "fd1c8ce845bab5b93435ddf8ced62d69da45029c"
-DEFAULT_BRANCH = "fix/desktop-sefaz-v0810"
+REVISION = "007ce2c2a2e8e8b9f926b506f5717dc3665ac3c3"
+DEFAULT_BRANCH = "feat/afre-rs-diario"
 ARCHIVE_URL = f"https://api.github.com/repos/{REPO}/zipball/{REVISION}"
 
 REQUIRED = (
@@ -391,7 +391,7 @@ def install(*, base: Path, installer_dir: Path, archive: Path | None = None,
     # Gravar versao_instalada.json
     installed_record = {
         "produto": "CONTROLE MESTRE",
-        "versao": "0.8.10",
+        "versao": "0.8.11",
         "revisao": REVISION,
         "branch_origem": DEFAULT_BRANCH,
         "data_instalacao": datetime.now().isoformat(),
