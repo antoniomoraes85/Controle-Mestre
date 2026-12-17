@@ -19,6 +19,7 @@ from core import DEFAULT_SUBJECTS, norm
 MAX_BYTES = 12 * 1024 * 1024
 
 SUBJECT_ALIASES = {
+    "DADM": "Direito Administrativo",
     "Contab G.A.": "Contabilidade Geral",
     "Contab. Custos": "Contabilidade de Custos",
     "An. Contab": "Análise das Demonstrações Contábeis",
@@ -39,6 +40,11 @@ SUBJECT_ALIASES = {
 }
 
 CYCLE_SUBJECT_ALIASES = {
+    **SUBJECT_ALIASES,
+    "Dir Penal": "Direito Penal",
+    "Ref Trib (EC 132 e LC 214)": "Reforma Tributária — EC 132 e LC 214",
+    "Reforma Tributária (EC nº 132 e LC nº 214)": "Reforma Tributária — EC 132 e LC 214",
+    "Ref Trib (LC 227)": "Reforma Tributária — LC 227",
     "Língua Portuguesa": "Português",
     "Direito Tributário I": "Direito Tributário",
     "Direito Tributário": "Direito Tributário",
@@ -381,12 +387,17 @@ def _cycle_catalog(ws, warnings):
 
     sequence = []
     marked = []
+    elapsed_times = False
     unknown = set()
     for row in rows[header_index + 1:]:
         if subject_col >= len(row) or time_col >= len(row):
             continue
         raw_subject = row[subject_col]
         hours = _hours(row[time_col])
+        # A linha de total encerra o plano. A tabela abaixo resume aulas.
+        if sequence and ((not raw_subject and hours > 0) or
+                         norm(raw_subject) in {"total", "fim", "total geral"}):
+            break
         if not raw_subject or hours <= 0:
             continue
         subject = _canonical_cycle_subject(raw_subject)
@@ -397,12 +408,17 @@ def _cycle_catalog(ws, warnings):
         sequence.append(base)
         for col, round_no in round_cols:
             value = row[col] if col < len(row) else None
-            if _has_marker(value):
+            if isinstance(value, (time, timedelta)):
+                elapsed_times = True
+            elif _has_marker(value):
                 marked.append({"round": round_no, **base})
 
     if unknown:
         warnings.append("Disciplinas do ciclo sem correspondência e não importadas: " +
                         ", ".join(sorted(unknown)))
+    if elapsed_times:
+        warnings.append("Os tempos nas colunas CICLO representam execução. O plano usa a sequência completa uma vez. Apenas Registro_Tempos alimenta o histórico.")
+        return [{"round": 1, **item} for item in sequence]
     if marked:
         return marked
     if sequence:
@@ -425,8 +441,13 @@ def inspect_workbook(blob_b64, filename="workbook"):
     session_skipped = 0
     warnings = []
     try:
+        visible = {SUBJECT_ALIASES[name] for name in wb.sheetnames
+                   if name in SUBJECT_ALIASES and wb[name].sheet_state == "visible"}
         for sheet in wb.sheetnames:
             if sheet in SUBJECT_ALIASES:
+                if wb[sheet].sheet_state != "visible" and SUBJECT_ALIASES[sheet] in visible:
+                    warnings.append(f"{sheet}: aba oculta ignorada em favor da disciplina visível.")
+                    continue
                 items = _sheet_catalog(wb[sheet], SUBJECT_ALIASES[sheet])
                 if items:
                     subjects.extend(items)
@@ -579,6 +600,7 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
     inserted_cycles = 0
     inserted_priorities = 0
     inserted_question_attempts = 0
+    inserted_correct = 0
     inserted_sessions = 0
     inserted_session_minutes = 0
     now = datetime.now().astimezone().isoformat(timespec="seconds")
@@ -606,7 +628,13 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
 
         # Uma importação anterior pode já ter criado os ciclos. Não os duplica
         # ao sincronizar posteriormente o histórico de questões ou prioridades.
-        if not already_imported:
+        c.execute("""CREATE TABLE IF NOT EXISTS excel_cycle_plans(
+            signature TEXT PRIMARY KEY, digest TEXT NOT NULL)""")
+        plan = [(x["round"], x["subject"], max(1, round(x["hours"]*2))) for x in report["cycles"]]
+        signature = hashlib.sha256(repr(plan).encode()).hexdigest()
+        new_plan = c.execute("INSERT OR IGNORE INTO excel_cycle_plans VALUES(?,?)",
+                             (signature, digest)).rowcount
+        if new_plan and not already_imported:
             cycle_ids = {}
             for item in report["cycles"]:
                 round_no = int(item["round"])
@@ -650,6 +678,13 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
             inserted_priorities += cur.rowcount
 
         for item in report["question_attempts"]:
+            previous = c.execute("""SELECT correct FROM excel_control_question_history
+                WHERE subject=? AND lesson=? AND topic=? AND cycle_number=? LIMIT 1""",
+                (item["subject"], item["lesson"], item["topic"], item["cycle_number"])).fetchone()
+            if previous:
+                if previous[0] != item["correct"]:
+                    raise ValueError(f"Nota divergente em {item['subject']}, {item['lesson']}, ciclo {item['cycle_number']}. Confira a planilha. Nenhuma alteração foi salva.")
+                continue
             cur = c.execute(
                 """INSERT OR IGNORE INTO excel_control_question_history
                    (digest,subject,lesson,topic,cycle_number,total,correct,created_at)
@@ -658,10 +693,20 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
                  item["cycle_number"], item["correct"], now),
             )
             inserted_question_attempts += cur.rowcount
+            inserted_correct += item["correct"] * cur.rowcount
 
+        # O hash do arquivo muda a cada salvamento. Reconheça também
+        # impressões antigas quando o registro continua na linha de origem.
+        digests = [row[0] for row in c.execute("SELECT digest FROM excel_control_imports")]
         for item in report["sessions"]:
+            legacy = (hashlib.sha256(
+                f"{old}:session:{item['source_row']}:{item['started_at']}".encode()
+            ).hexdigest() for old in digests)
+            if any(c.execute("SELECT 1 FROM sessions WHERE fingerprint=?", (key,)).fetchone()
+                   for key in legacy):
+                continue
             fingerprint = hashlib.sha256(
-                f"{digest}:session:{item['source_row']}:{item['started_at']}".encode("utf-8")
+                f"excel-session:{item['subject']}:{item['started_at']}".encode()
             ).hexdigest()
             notes = (
                 f"Importado de Registro_Tempos, linha {item['source_row']}; "
@@ -712,7 +757,7 @@ def import_workbook(c, blob_b64, confirm=False, filename="Controle Excel"):
         "inserted_sessions": inserted_sessions,
         "inserted_session_minutes": inserted_session_minutes,
         "question_total": inserted_question_attempts * 10,
-        "question_correct": sum(item["correct"] for item in report["question_attempts"]),
+        "question_correct": inserted_correct,
         "report": report,
     }
 

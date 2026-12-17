@@ -104,7 +104,7 @@ def overview(c, today=None):
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    server_version='ControleMestre/0.8.9'
+    server_version='ControleMestre/0.8.10'
     def log_message(self, fmt, *args):
         # Do not log user payloads.
         pass
@@ -164,7 +164,7 @@ class AppHandler(BaseHTTPRequestHandler):
         # Endpoint mínimo e sem dados pessoais para os health checks do provedor.
         if route=='/api/health':
             mode='hosted-auth' if web_auth.enabled() else 'private-local'
-            return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.9','mode':mode,'multiuser':False})
+            return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.10','mode':mode,'multiuser':False})
         if not self._allowed_host():return self._json(403,{'error':'Host não permitido'})
         if route in ('/login','/login.html'):
             if not web_auth.enabled():return self._redirect('/')

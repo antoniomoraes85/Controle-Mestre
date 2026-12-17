@@ -201,6 +201,43 @@ class ExcelControlImportTests(unittest.TestCase):
         self.assertEqual(report["completed_lessons"],17)
         self.assertEqual(len(report["subject_summary"]),17)
 
+    def test_time_columns_do_not_filter_the_plan_or_include_the_summary(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "CICLO"
+        ws.append(["tempo", "Disciplinas", "CICLO 1"])
+        ws.append([2, "Dir Const", timedelta(minutes=45)])
+        ws.append([1, "Tec Info"])
+        ws.append([3, None, timedelta(minutes=45)])
+        ws.append([1, "Dir Adm", "OK"])
+        for name in ("DADM", "Dir. Adm"):
+            sheet = wb.create_sheet(name)
+            sheet.append([None, None, "Teoria"])
+            sheet.append(["Aula", "Assunto"])
+            sheet.append(["Aula 01", name, "OK"])
+        sheet.sheet_state = "hidden"
+        buff = io.BytesIO()
+        wb.save(buff)
+        result = inspect_workbook(base64.b64encode(buff.getvalue()).decode())
+        self.assertEqual([x["subject"] for x in result["cycles"]],
+                         ["Direito Constitucional", "Tecnologia da Informação"])
+        self.assertEqual([x["topic"] for x in result["subjects"]], ["DADM"])
+
+    def test_resaved_workbook_ignores_previous_study_and_accepts_new_session(self):
+        from openpyxl import load_workbook
+        payload = self.workbook_b64()
+        import_workbook(self.db, payload, True)
+        wb = load_workbook(io.BytesIO(base64.b64decode(payload)))
+        wb["Registro_Tempos"].append([datetime(2026,11,6,9),datetime(2026,11,6,10),
+            "Dir Penal","CICLO 1",timedelta(hours=1),"F5","ENCERRADO"])
+        buff = io.BytesIO()
+        wb.save(buff)
+        result = import_workbook(self.db, base64.b64encode(buff.getvalue()).decode(), True)
+        self.assertEqual(result["inserted_sessions"], 1)
+        self.assertEqual(result["inserted_cycle_rows"], 0)
+        self.assertEqual(result["question_total"], 0)
+        self.assertEqual(result["question_correct"], 0)
+
     def test_requires_confirmation(self):
         with self.assertRaises(ValueError):
             import_workbook(self.db, self.workbook_b64())

@@ -27,7 +27,7 @@ import uuid
 import zipfile
 
 DEFAULT_REPO = "antoniomoraes85/Controle-Mestre"
-DEFAULT_BRANCH = "feat/prioridade-inteligente-catalogo-v088"
+DEFAULT_BRANCH = "fix/desktop-sefaz-v0810"
 UPDATER_VERSION = "1.2.0"
 OFFICIAL_MANIFEST_URL = (
     f"https://raw.githubusercontent.com/{DEFAULT_REPO}/{DEFAULT_BRANCH}/versao_oficial.json"
@@ -599,6 +599,9 @@ def perform_update(
     required = tuple(manifest.get("arquivos_obrigatorios", REQUIRED_FILES))
 
     print(f"      Versão oficial disponível: {target_version} (revisão: {target_revision[:7]})")
+
+    if not force and tuple(map(int, installed["versao"].split("."))) > tuple(map(int, target_version.split("."))):
+        raise ValueError("A versão instalada é mais recente. Atualização cancelada para evitar retrocesso.")
 
     is_same = (installed.get("versao") == target_version and 
                installed.get("revisao") == target_revision)

@@ -32,10 +32,9 @@ export function renderExcelControl(container){
     <p>Traga o catálogo de aulas, a sequência de ciclos e a matriz de prioridades para o CONTROLE MESTRE.</p>
   </div><span class="hint">XLSX / XLSM</span></div>
   <div class="panel-content">
-    <div class="info-box">O arquivo é processado pelo servidor local. Macros não são executadas.
-      Fórmulas do Excel não são importadas como resultados. O histórico de cronômetro não é
-      migrado automaticamente porque a planilha contém registros pausados, zerados e entradas
-      curtas que precisam de conferência.</div>
+    <div class="info-box">Confira a prévia antes de confirmar. A importação lê a planilha sem executar macros
+      nem alterar o arquivo. Entram no histórico as sessões pausadas ou encerradas de pelo menos
+      5 minutos. Tempos na aba CICLO não somam minutos ao histórico.</div>
     <div class="field" style="margin-top:16px"><label for="excel-control-file">Selecione sua planilha (.xlsx ou .xlsm)</label>
       <input id="excel-control-file" type="file" accept=".xlsx,.xlsm"></div>
     <div class="form-actions"><button class="btn primary" id="excel-control-preview" disabled>Verificar planilha</button></div>
@@ -81,8 +80,9 @@ export function renderExcelControl(container){
           <article class="metric"><label>Etapas de ciclo</label><div class="num">${p.cycle_entries}</div></article>
           <article class="metric"><label>Prioridades</label><div class="num">${p.priority_count}</div></article>
           <article class="metric"><label>Questões históricas</label><div class="num">${p.question_total}</div></article>
-          <article class="metric"><label>Horas históricas válidas</label><div class="num">${(p.session_minutes/60).toLocaleString("pt-BR",{maximumFractionDigits:1})} h</div></article>
+          <article class="metric"><label>Tempo histórico válido</label><div class="num">${Math.floor(p.session_minutes/60)}h${String(p.session_minutes%60).padStart(2,"0")}</div></article>
         </div>
+        <p><b>Plano de estudo</b> · ${p.cycle_summary.reduce((total, row) => total + row.hours, 0).toLocaleString('pt-BR')} h previstas · ${p.session_count} sessões válidas no histórico.</p>
         <p><b>Arquivo:</b> ${esc(p.filename)}</p>
         <p><b>Abas:</b> ${p.sheets.map(esc).join(' · ')}</p>
         <details><summary>Disciplinas e aulas reconhecidas</summary>
