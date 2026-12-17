@@ -316,7 +316,7 @@ def rollback_last_version(app_dir: Path, versions_dir: Path) -> Path | None:
 
 
 def write_text_utf8(path: Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8", newline="\r\n")
+    path.write_text(content.replace("\r\n", "\n"), encoding="utf-8", newline="\r\n")
 
 
 def update_self_updater(paths: dict[str, Path], source_updater_path: Path | None = None) -> bool:

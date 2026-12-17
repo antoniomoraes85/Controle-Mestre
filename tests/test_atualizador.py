@@ -40,6 +40,12 @@ class AtualizadorTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_atalhos_windows_sem_retorno_duplicado(self):
+        for module in (atualizador, instalador):
+            output = self.app / "atalho.bat"
+            module.write_text_utf8(output, "echo ok\r\npause\n")
+            self.assertEqual(output.read_bytes(), b"echo ok\r\npause\r\n")
+
     def test_manifesto_rejeita_branch_movel(self):
         manifesto = json.loads((Path(__file__).resolve().parents[1] /
                                 "versao_oficial.json").read_text(encoding="utf-8"))

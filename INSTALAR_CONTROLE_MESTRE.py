@@ -217,7 +217,7 @@ def transfer_personal_catalog_if_missing(data: Path, installer_dir: Path) -> Non
 
 
 def write_text_utf8(path: Path, content: str) -> None:
-    path.write_text(content, encoding="utf-8", newline="\r\n")
+    path.write_text(content.replace("\r\n", "\n"), encoding="utf-8", newline="\r\n")
 
 
 def setup_workspace(base: Path, interpreter: str = sys.executable) -> tuple[Path, Path]:
