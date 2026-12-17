@@ -2,12 +2,16 @@
 
 Plataforma de planejamento e controle inteligente de estudos.
 
-## Instalar no Windows · v0.8.10
+## v0.8.11 · Plano AFRE e acesso privado opcional
+
+Leia o [guia de uso e validação](GUIA_AFRE.md). O plano é ativado pelo perfil do banco local. Uma instalação sem perfil continua usando as telas gerais. Informações de estudo, planilhas, PDFs, diagnósticos e credenciais não integram a distribuição.
+
+## Instalar no Windows · v0.8.11
 
 1. Feche o servidor anterior. Extraia o ZIP desta versão em Downloads e execute **INSTALAR_WINDOWS.bat** com Python 3.11+ e internet. O instalador verifica dependências, baixa a revisão fixa e cria uma cópia de segurança do banco existente.
 2. Abra **CONTROLE MESTRE** na Área de Trabalho e use **ABRIR_CONTROLE_MESTRE.bat**. O código fica em `%LOCALAPPDATA%\ControleMestre\app` e o histórico em `%LOCALAPPDATA%\ControleMestre\dados`.
 3. Em **Importar planilha Excel**, selecione o arquivo XLSM e clique em **Verificar planilha**. Confira os valores antes de confirmar. Os tempos do ciclo são execução, e a sequência vertical representa o plano. O histórico inclui sessões pausadas ou encerradas de pelo menos cinco minutos. As notas de 0 a 10 representam lotes de dez questões sem data.
-4. Para atualizar use o atalho criado por este instalador. A instalação acompanha a branch `fix/desktop-sefaz-v0810`. O canal anterior ainda aponta para 0.8.8.
+4. Para atualizar use o atalho criado por este instalador. A instalação acompanha a branch `feat/afre-rs-diario`. O canal anterior ainda aponta para 0.8.8.
 
 O importador preserva o progresso maior. Um novo salvamento mantém a sequência idêntica e reconhece sessões por disciplina e início, além de questões por disciplina, aula, assunto e ciclo. Notas divergentes interrompem a operação. A atualização não remove ciclos ou corrige automaticamente registros incorretos de versões anteriores.
 
@@ -29,7 +33,7 @@ Consulte [Implantação online privada](docs/IMPLANTACAO_ONLINE_RENDER.md) antes
 
 O projeto retoma a plataforma anterior apresentada pelo canal **Atrator Concursos** em 18/09/2023: [PLATAFORMA CONTROLE MESTRE](https://youtu.be/NAwtZ3KIxao). A descrição pública apresenta planejamento semanal, adaptação à rotina, metas diárias, estudos guiados, revisões, simulados, redações, desempenho por tópico e apostilas de apoio. O vídeo foi identificado por seus metadados; não houve auditoria visual de todas as telas.
 
-## Versão local atual: v0.8.10 (painel web e importador Excel; homologação Windows pendente)
+## Histórico da v0.8.10
 
 - **Painel web local + Python + SQLite**: execução local e monousuário; Streamlit permanece como interface legada.
 - Metas semanais, cronômetro, ciclos de 1 a 10, questões, erros e revisões.

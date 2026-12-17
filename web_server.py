@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import web_auth
+import afre
 import core
 from database_transfer import inspect_database as inspect_db_backup, restore_database as restore_db_backup
 
@@ -87,16 +88,23 @@ def overview(c, today=None):
     progress=all_rows(c, '''SELECT subject,COUNT(*) AS total,
          SUM(CASE WHEN progress>=100 THEN 1 ELSE 0 END) AS complete,
          ROUND(AVG(progress),1) AS pct FROM topics GROUP BY subject''')
+    active = afre.report(c, today)
+    subjects = all_rows(c, 'SELECT name,weight,area FROM subjects ORDER BY weight DESC,name')
+    if active:
+        names = {g['name'] for g in active['groups']}
+        subjects = [s for s in subjects if s['name'] in names]
+        ranked = [s for s in ranked if s['disciplina'] in names]
     return dict(
-        today=today.isoformat(), week_start=start_iso, week_end=end_iso,
-        sources=sources_status(c), fiscal=fiscal_status(c,today), anki_live=anki_status(c),
+        afre=active, today=today.isoformat(), week_start=start_iso, week_end=end_iso,
+        sources=sources_status(c), fiscal={} if active else fiscal_status(c,today), anki_live=anki_status(c),
         metrics=metrics, ranking=ranked, plans=plans, done=done, assessments=assessment_summary(c),
-        adaptive=diagnose(c, today), adaptive_preview=preview_plan(c,start,today),
+        adaptive={} if active else diagnose(c, today),
+        adaptive_preview={} if active else preview_plan(c,start,today),
         reinforcements=recommend_reinforcements(c,today),
         weeks=weeks, sessions=sessions, question_history=qq, reviews=revisions,
         anki=anki, topic_progress=progress,
         cycles=all_rows(c, 'SELECT subject,cycle,ROUND(SUM(minutes),0) AS minutes FROM sessions WHERE cycle IS NOT NULL GROUP BY subject,cycle ORDER BY cycle,subject'),
-        subjects=all_rows(c, 'SELECT name,weight,area FROM subjects ORDER BY weight DESC,name'),
+        subjects=subjects,
         types=DAY_CAPS, methods=METHODS,
         days=get_days(c,start),
         focus_on=ranked[0]['disciplina'] if ranked else None,
@@ -104,7 +112,7 @@ def overview(c, today=None):
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    server_version='ControleMestre/0.8.10'
+    server_version='ControleMestre/0.8.11'
     def log_message(self, fmt, *args):
         # Do not log user payloads.
         pass
@@ -164,7 +172,7 @@ class AppHandler(BaseHTTPRequestHandler):
         # Endpoint mínimo e sem dados pessoais para os health checks do provedor.
         if route=='/api/health':
             mode='hosted-auth' if web_auth.enabled() else 'private-local'
-            return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.10','mode':mode,'multiuser':False})
+            return self._json(200,{'ok':True,'app':'CONTROLE MESTRE','version':'0.8.11','mode':mode,'multiuser':False})
         if not self._allowed_host():return self._json(403,{'error':'Host não permitido'})
         if route in ('/login','/login.html'):
             if not web_auth.enabled():return self._redirect('/')
@@ -225,7 +233,13 @@ class AppHandler(BaseHTTPRequestHandler):
             finally:c.close()
         if route=='/api/curriculum':
             c=connect()
-            try:return self._json(200,curriculum_report(c))
+            try:
+                result=curriculum_report(c)
+                cfg=afre.config(c)
+                if cfg:
+                    names={n for n,_,_ in cfg['profile']}
+                    result['subjects']=[s for s in result['subjects'] if s['subject'] in names]
+                return self._json(200,result)
             finally:c.close()
         if route=='/api/study-guide':
             c=connect()
@@ -413,6 +427,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 return self._json(200,excel_inspect(args.get('workbook',''),filename=args.get('filename','workbook')))
             if route=='/api/excel/import':
                 return self._json(200,excel_import(c,args.get('workbook',''),confirm=args.get('confirm') is True,filename=args.get('filename','Controle Excel')))
+            if route=='/api/afre/complete':
+                return self._json(200, afre.complete(c, int(args['id'])))
             if route=='/api/study-time/save':
                 return self._json(200,study_time_save(c,args))
             if route=='/api/study-guide/create':
@@ -616,6 +632,8 @@ class AppHandler(BaseHTTPRequestHandler):
                 if not cur.rowcount:raise ValueError('Revisão pendente não encontrada')
                 return self._json(200,{'ok':True})
             if route=='/api/setting':
+                if afre.config(c):
+                    raise ValueError('A carga do plano SEFAZ-RS é fixa em 42 horas.')
                 new=int(args['weekly_target_minutes'])
                 if not 60<=new<=4800:raise ValueError('A meta deve estar entre 1 e 80 horas')
                 c.execute("UPDATE settings SET value=? WHERE key='weekly_target_min'",(str(new),));c.commit()
@@ -629,6 +647,8 @@ class AppHandler(BaseHTTPRequestHandler):
 
 
 def serve(host='127.0.0.1',port=8771,open_browser=True):
+    if host not in ('localhost','127.0.0.1','::1') and not web_auth.enabled():
+        raise RuntimeError('Acesso externo requer autenticação.')
     web_auth.validate_config()
     db=connect();db.close()
     backup_dir=os.environ.get('CM_BACKUP_DIR','').strip()

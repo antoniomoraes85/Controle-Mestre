@@ -31,7 +31,7 @@ async function getConstants() {
 // ---------------------------------------------------------------------------
 // Render principal — painel de registro
 // ---------------------------------------------------------------------------
-export async function renderQuestionsPanel(container, subjects, afterSave = null) {
+export async function renderQuestionsPanel(container, subjects, afterSave = null, lesson = null) {
   _subjects = subjects || [];
   _afterSave = afterSave;
   const stored = sessionStorage.getItem('cm_active_question_batch');
@@ -60,6 +60,10 @@ export async function renderQuestionsPanel(container, subjects, afterSave = null
     }
   } catch (_) { /* Compatibilidade com versões anteriores da API. */ }
   const consts = await getConstants();
+  if(lesson){
+    _currentMode='batch';
+    container.dataset.lesson=JSON.stringify({subject:lesson.subject,topic:lesson.record});
+  }
   container.innerHTML = `
     <section class="questions-panel" aria-label="Registro de Questões">
       <h2 class="panel-title">📝 Registro de Questões</h2>
@@ -118,6 +122,17 @@ function _renderModeForm(container, subjects, consts) {
     area.innerHTML = _batchFormHTML(subjects, consts);
   } else {
     area.innerHTML = _individualFormHTML(subjects, consts);
+  }
+  if(container.dataset.lesson){
+    const preset=JSON.parse(container.dataset.lesson);
+    const prefix=_currentMode==='batch'?'b':'ih';
+    const subject=area.querySelector('#'+prefix+'-subject');
+    const topic=area.querySelector('#'+prefix+'-topic');
+    if(subject&&topic&&!subject.disabled){
+      subject.value=preset.subject;
+      topic.value=preset.topic;
+      subject.addEventListener('change',()=>{if(topic.value===preset.topic)topic.value=''});
+    }
   }
 }
 

@@ -36,7 +36,7 @@ export function createStudyTimer({api,onSaved,onError,getSubjects}){
     display.textContent=duration(elapsed());
     if(select){
       const subjects=(getSubjects()||[]).map(x=>x.name);
-      if(select.options.length!==subjects.length+1){
+      if(select.options.length!==subjects.length+1||subjects.some((name,i)=>select.options[i+1].value!==name)){
         select.replaceChildren();
         select.add(new Option('Escolha disciplina',''));
         subjects.forEach(name=>select.add(new Option(name,name)));
@@ -46,6 +46,7 @@ export function createStudyTimer({api,onSaved,onError,getSubjects}){
       if(subjects.length&&state.subject&&!subjects.includes(state.subject))state.subject='';
     }
     if(mode)mode.textContent=state.running?'Contabilizando':elapsed()>0?'Pausado / a salvar':'Tempo líquido';
+    display.title=[state.subject,state.topic,state.method].filter(Boolean).join(' · ');
     start.disabled=state.running||busy;
     pause.disabled=!state.running||busy;
     save.disabled=elapsed()<60000||busy;
@@ -102,6 +103,7 @@ export function createStudyTimer({api,onSaved,onError,getSubjects}){
     select.addEventListener('change',e=>{
       if(elapsed()>0||busy)return;
       state.subject=e.target.value;
+      state.topic='';state.method='Teoria';
       persist();update();
     });
     [['start',start],['pause',pause],['save',save],['reset',reset]].forEach(
@@ -113,5 +115,10 @@ export function createStudyTimer({api,onSaved,onError,getSubjects}){
     setInterval(()=>{update();if(state.running)persist();},1000);
     update();
   }
-  return {init,update,command};
+  function beginLesson(subject,topic,method){
+    if(state.running||busy||elapsed()>0)throw Error('Salve ou zere a sessão anterior antes de trocar de aula.');
+    state={...newState(),subject,topic,method};
+    command('start');
+  }
+  return {init,update,command,beginLesson};
 }

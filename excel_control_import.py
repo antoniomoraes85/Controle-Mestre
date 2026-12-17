@@ -176,14 +176,16 @@ def _sheet_catalog(ws, subject):
             cycle_cols.append((col, int(match.group(1))))
 
     found = []
-    started = False
+    current_subject = subject
     for row in rows[header_index + 1:]:
         lesson = row[lesson_col] if lesson_col < len(row) else None
         topic = row[topic_col] if topic_col < len(row) else None
         if not lesson and not topic:
-            if started:
+            if found and subject != "RLM":
                 break
             continue
+        if subject == "RLM" and norm(lesson) == "matematica financeira":
+            current_subject = "Matemática Financeira"
         if not lesson or not topic:
             continue
 
@@ -203,14 +205,13 @@ def _sheet_catalog(ws, subject):
                 if 0 <= score <= 10 and score.is_integer():
                     attempts.append({"cycle_number": cycle_number, "score": int(score)})
         found.append({
-            "subject": subject,
+            "subject": current_subject,
             "lesson": lesson,
             "topic": topic,
             "progress": _progress(raw_status),
             "status": str(raw_status).strip() if raw_status not in (None, "") else "",
             "question_attempts": attempts,
         })
-        started = True
     return found
 
 

@@ -27,7 +27,7 @@ import uuid
 import zipfile
 
 DEFAULT_REPO = "antoniomoraes85/Controle-Mestre"
-DEFAULT_BRANCH = "fix/desktop-sefaz-v0810"
+DEFAULT_BRANCH = "feat/afre-rs-diario"
 UPDATER_VERSION = "1.2.0"
 OFFICIAL_MANIFEST_URL = (
     f"https://raw.githubusercontent.com/{DEFAULT_REPO}/{DEFAULT_BRANCH}/versao_oficial.json"
@@ -48,6 +48,7 @@ REQUIRED_FILES = (
     "curriculum_insights.py", "web/modules/curriculum.js",
     "material_autolink.py", "topic_importance.py", "cycle_planner.py",
     "web/modules/cycle_planner.js",
+    "afre.py", "mobile.py", "web/modules/afre.js", "ACESSO_CELULAR.bat",
 )
 
 
@@ -378,6 +379,10 @@ def setup_desktop_folder(paths: dict[str, Path], interpreter: str = sys.executab
     app = paths["app"]
     updater_dir = paths["updater"]
     updater_dir.mkdir(parents=True, exist_ok=True)
+
+    for name in ("ACESSO_CELULAR.bat","GUIA_AFRE.md"):
+        if (app / name).is_file():
+            shutil.copy2(app / name, desktop_cm / name)
 
     # 1. Copiar atualizador autônomo para %LOCALAPPDATA%\ControleMestre\atualizador\atualizador.py
     this_file = Path(__file__).resolve()

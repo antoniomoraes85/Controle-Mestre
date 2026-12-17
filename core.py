@@ -129,7 +129,8 @@ def add_session(c,day,subject,topic,method,minutes,day_type='Livre leve',notes='
         (parse_day(day),subject.strip(),topic.strip(),method,minutes,day_type,notes,source,fingerprint,cycle))
     inserted=cur.rowcount
     if inserted and auto_review:
-        for delay in REVIEW_DELAYS:
+        from afre import config, DELAYS
+        for delay in (DELAYS if config(c) else REVIEW_DELAYS):
             due=(date.fromisoformat(parse_day(day))+timedelta(days=delay)).isoformat()
             c.execute('INSERT OR IGNORE INTO reviews(created_on,due_on,subject,topic,status,source,fingerprint) VALUES(?,?,?,?,?,?,?)',
                 (parse_day(day),due,subject.strip(),topic.strip(),'Pendente','auto',f'session:{cur.lastrowid}:D{delay}'))

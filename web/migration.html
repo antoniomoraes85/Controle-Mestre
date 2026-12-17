@@ -21,18 +21,18 @@ button{padding:13px 16px;border:0;border-radius:9px;background:#d7ad43;color:#17
 <body>
 <main>
 <a class="back" href="/">← Voltar ao CONTROLE MESTRE</a>
-<h1>Migração do banco de estudos</h1>
-<p>Use esta tela para transferir os registros da instalação local para a versão online. A transferência preserva o banco de origem; a restauração substitui os dados atualmente armazenados no destino.</p>
-<div class="warning"><strong>Atenção:</strong> faça a exportação no computador onde está o banco original. Não envie o arquivo de banco por e-mail ou link público. A transmissão para esta aplicação ocorre pela sessão autenticada e HTTPS.</div>
-<h2>1. Exportar na instalação antiga</h2>
+<h1>Backup e restauração</h1>
+<p>A restauração substitui o banco em uso. Salve as sessões e feche as outras abas antes de continuar.</p>
+<div class="warning"><strong>Atenção:</strong> faça a exportação no computador onde está o banco original. Não envie o arquivo de banco por e-mail ou link público.</div>
+<h2>1. Baixar uma cópia</h2>
 <p>Abra esta mesma página na instalação local e baixe uma cópia consistente do banco:</p>
 <div class="actions"><a href="/api/admin/database/export">Baixar backup do banco atual (.sqlite3)</a></div>
-<h2>2. Restaurar na instalação online</h2>
-<p>Abra esta página na aplicação online, selecione o backup baixado e confira a prévia antes de confirmar.</p>
+<h2>2. Restaurar uma cópia</h2>
+<p>Selecione o backup baixado e confira a prévia antes de confirmar.</p>
 <input id="database-file" type="file" accept=".sqlite3,.sqlite,.db,application/vnd.sqlite3">
 <div class="actions"><button id="preview" disabled>Validar e mostrar prévia</button><button id="restore" disabled>Restaurar banco</button></div>
 <div id="result" class="hidden" role="status" aria-live="polite"></div>
-<p class="muted">Limite do arquivo: 40 MB. A aplicação cria um backup do banco online antes de substituí-lo. O arquivo enviado não é armazenado como upload permanente.</p>
+<p class="muted">Limite do arquivo: 40 MB. A aplicação cria um backup do banco atual antes de substituí-lo. O arquivo enviado não é armazenado como upload permanente.</p>
 </main>
 <script type="module" src="/migration.js"></script>
 </body>
