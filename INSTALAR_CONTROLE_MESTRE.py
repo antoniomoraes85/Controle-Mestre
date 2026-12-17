@@ -28,11 +28,12 @@ import uuid
 import zipfile
 
 REPO = "antoniomoraes85/Controle-Mestre"
-REVISION = "ac96296a204c33a79f6a1f56ae75f33b45b1c00a"
-DEFAULT_BRANCH = "feat/prioridade-inteligente-catalogo-v088"
+REVISION = "fd1c8ce845bab5b93435ddf8ced62d69da45029c"
+DEFAULT_BRANCH = "fix/desktop-sefaz-v0810"
 ARCHIVE_URL = f"https://api.github.com/repos/{REPO}/zipball/{REVISION}"
 
 REQUIRED = (
+    'excel_control_import.py', 'web/modules/excel_control.js', 'web_auth.py', 'database_transfer.py', 'requirements-web.txt', 'atualizador.py',
     "launch.py", "core.py", "web_server.py", "iniciar_windows.bat",
     "error_tracking.py", "smart_reinforcement.py",
     "web/index.html", "web/app.js", "web/style.css",
@@ -390,7 +391,7 @@ def install(*, base: Path, installer_dir: Path, archive: Path | None = None,
     # Gravar versao_instalada.json
     installed_record = {
         "produto": "CONTROLE MESTRE",
-        "versao": "0.8.8",
+        "versao": "0.8.10",
         "revisao": REVISION,
         "branch_origem": DEFAULT_BRANCH,
         "data_instalacao": datetime.now().isoformat(),
